@@ -44,9 +44,19 @@ else
 fi
 codesign --verify --verbose=1 "$APP_DIR"
 
-echo "== zip"
+echo "== zip (앱 + 공개 인증서 + 설치 스크립트)"
+# 배포물에는 공개 인증서(.cer)와 설치 스크립트만 포함한다. 개인 키(.p12)는 절대 포함하지 않는다.
+CERT_PEM="$HOME/.oh-mission-control/signing/oh_sign_cert.pem"
+if [ "$IDENTITY" = "ohyun Personal Signing" ] && [ -f "$CERT_PEM" ]; then
+  openssl x509 -in "$CERT_PEM" -out "$DIST_DIR/$APP_NAME-signing.cer"
+  cp "$REPO/Tools/package/Resources/install.sh" "$DIST_DIR/install.sh"
+  chmod +x "$DIST_DIR/install.sh"
+fi
 cd "$DIST_DIR"
 rm -f "$APP_NAME.zip"
 zip -qry "$APP_NAME.zip" "$APP_NAME.app"
-ls -la "$APP_NAME.zip" "$APP_DIR/Contents/MacOS/$APP_NAME"
-echo "Done: $APP_NAME.zip"
+if [ -f "$APP_NAME-signing.cer" ]; then
+  zip -q "$APP_NAME.zip" "$APP_NAME-signing.cer" install.sh
+fi
+ls -la "$APP_NAME.zip"
+echo "Done: $APP_NAME.zip (앱 + 공개인증서 + 설치스크립트)"
