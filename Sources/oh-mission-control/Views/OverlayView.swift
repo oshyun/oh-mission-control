@@ -188,9 +188,10 @@ private struct OverlayActionButton: View {
         case .quit: baseSize = 10
         case .close: baseSize = 10
         case .minimize: baseSize = 11
-        case .zoom: baseSize = 11
-        case .fill: baseSize = 9
-        case .fullscreen, .moveToPreviousSpace, .moveToNextSpace, .none: baseSize = 10
+        case .zoom: baseSize = 12
+        case .fill: baseSize = 12
+        case .fullscreen: baseSize = 13
+        case .moveToPreviousSpace, .moveToNextSpace, .none: baseSize = 10
         }
         return baseSize * sizing.scale
     }

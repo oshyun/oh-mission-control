@@ -27,6 +27,8 @@ final class Core: ObservableObject {
     @Published private(set) var hoveredWindow: WindowInfo?
     @Published private(set) var overlayRect: CGRect?
     @Published private(set) var overlaySizing: OverlaySizing?
+    /// 오버레이 버튼 위에 커서가 있으면 해당 액션. 버튼 hover 표시용.
+    @Published private(set) var hoveredButtonAction: WindowAction?
     /// 방향키 탐색 커서(windows 배열 인덱스). nil이면 아직 탐색을 시작하지 않은 상태.
     @Published var selectedWindowIndex: Int?
 
@@ -528,10 +530,14 @@ final class Core: ObservableObject {
             // 콘텐츠를 되살리지 못하도록 이중 가드를 둔다(DESIGN.md 함정 11).
             guard isOverlayShown, !isMouseEventActive else { return }
 
-            // 이미 오버레이 위면 재배치하지 않는다(창 위 고정).
+            // 이미 오버레이 위면 재배치하지 않는다(창 위 고정). 대신 hover 중인
+            // 버튼을 갱신해 액션 이름 표시를 업데이트한다.
             if let rect = overlayRect, hoveredWindow != nil, rect.contains(mouseLocation) {
+                hoveredButtonAction = overlayButtonAction(at: mouseLocation)
                 return
             }
+
+            hoveredButtonAction = nil
 
             guard
                 let window = fetchedWindows.first(where: { $0.frame.contains(mouseLocation) })
@@ -632,20 +638,27 @@ final class Core: ObservableObject {
 
     // MARK: - 클릭 히트테스트 (Phase 7)
 
-    func handleOverlayClick(at location: CGPoint) {
-        guard let rect = overlayRect, let window = hoveredWindow, let sizing = overlaySizing
-        else { return }
+    /// 오버레이 내 좌표가 어느 버튼 위인지 판정한다. 클릭 처리와 hover 표시가
+    /// 이 단일 구현을 공유한다(버튼 순서·치수 SSOT).
+    func overlayButtonAction(at location: CGPoint) -> WindowAction? {
+        guard let rect = overlayRect, let sizing = overlaySizing else { return nil }
 
         let localX = location.x - rect.minX
         var currentX = sizing.horizontalPadding
 
         for action in activeButtonActions {
             if localX >= currentX, localX <= currentX + sizing.buttonSize {
-                performWindowAction(window: window, action: action)
-                return
+                return action
             }
             currentX += sizing.buttonStride
         }
+        return nil
+    }
+
+    func handleOverlayClick(at location: CGPoint) {
+        guard let window = hoveredWindow else { return }
+        guard let action = overlayButtonAction(at: location), action != .none else { return }
+        performWindowAction(window: window, action: action)
     }
 
     /// 버튼 표시 설정을 활성 버튼 순서(Quit → Close → Minimize → Zoom → Fill → Fullscreen)로 반환한다.
