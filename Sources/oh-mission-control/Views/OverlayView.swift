@@ -31,6 +31,8 @@ struct OverlayView: View {
         SettingsDefaults.showMinimizeButton
     @AppStorage(SettingsDefaults.Key.showZoomButton) private var showZoomButton: Bool =
         SettingsDefaults.showZoomButton
+    @AppStorage(SettingsDefaults.Key.showFillButton) private var showFillButton: Bool =
+        SettingsDefaults.showFillButton
     @AppStorage(SettingsDefaults.Key.showFullscreenButton) private var showFullscreenButton: Bool =
         SettingsDefaults.showFullscreenButton
 
@@ -49,7 +51,7 @@ struct OverlayView: View {
     @ViewBuilder
     private func content(with sizing: OverlaySizing) -> some View {
         HStack(spacing: sizing.spacing) {
-            // 렌더 순서 고정: quit → close → minimize → zoom → fullscreen.
+            // 렌더 순서 고정: quit → close → minimize → zoom → fill → fullscreen.
             // 히트테스트(Core.handleOverlayClick)의 currentX 누적 순서와 1:1 대응이다.
             if showQuitButton {
                 OverlayActionButton(
@@ -70,6 +72,11 @@ struct OverlayView: View {
                 OverlayActionButton(
                     sizing: sizing, action: .zoom,
                     tint: Color(red: 0.26, green: 0.78, blue: 0.42))
+            }
+            if showFillButton {
+                OverlayActionButton(
+                    sizing: sizing, action: .fill,
+                    tint: Color(red: 0.30, green: 0.60, blue: 0.95))
             }
             if showFullscreenButton {
                 OverlayActionButton(
@@ -182,6 +189,7 @@ private struct OverlayActionButton: View {
         case .close: baseSize = 10
         case .minimize: baseSize = 11
         case .zoom: baseSize = 9
+        case .fill: baseSize = 9
         case .fullscreen, .moveToPreviousSpace, .moveToNextSpace, .none: baseSize = 10
         }
         return baseSize * sizing.scale
@@ -198,11 +206,14 @@ private struct OverlayActionButton: View {
             Image(systemName: "minus")
         case .zoom:
             Image(systemName: "arrow.up.left.and.arrow.down.right")
-        case .fullscreen:
-            // 초록 버튼(전체화면 진입)을 연상시키는 화살표 사방 확장 아이콘.
+        case .fill:
+            // 화면 가장자리까지 확장(fill)을 나타내는 바깥 화살표 아이콘.
             Image(systemName: "arrow.up.backward.and.arrow.down.forward")
+        case .fullscreen:
+            // 전체화면 Space로 창이 들어감을 나타내는 아이콘.
+            Image(systemName: "macwindow.on.rectangle")
         case .moveToPreviousSpace, .moveToNextSpace, .none:
-            // 오버레이 버튼으로 렌더되는 액션은 위 5종뿐이다.
+            // 오버레이 버튼으로 렌더되는 액션은 위 6종뿐이다.
             Image(systemName: "minus")
         }
     }

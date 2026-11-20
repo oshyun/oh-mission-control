@@ -12,6 +12,7 @@ enum SettingsDefaults {
         static let showCloseButton = "showCloseButton"
         static let showMinimizeButton = "showMinimizeButton"
         static let showZoomButton = "showZoomButton"
+        static let showFillButton = "showFillButton"
         static let showFullscreenButton = "showFullscreenButton"
 
         static let overlayTheme = "overlayTheme"
@@ -40,6 +41,7 @@ enum SettingsDefaults {
     static let showCloseButton: Bool = true
     static let showMinimizeButton: Bool = true
     static let showZoomButton: Bool = true
+    static let showFillButton: Bool = true
     static let showFullscreenButton: Bool = true
 
     static var overlayTheme: OverlayTheme {

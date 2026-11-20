@@ -6,7 +6,11 @@ enum WindowAction: String, CaseIterable {
     case quit
     case close
     case minimize
+    /// 앱이 정한 최적 크기로의 토글 확장(옵션+초록 버튼). 화면을 꽉 채우지 않는다.
     case zoom
+    /// 창을 스크린 visibleFrame(메뉴바·Dock 제외)에 정확히 채운다.
+    case fill
+    /// 전체화면 Space로 진입(초록 버튼 단일 클릭).
     case fullscreen
     case moveToPreviousSpace
     case moveToNextSpace

@@ -648,7 +648,7 @@ final class Core: ObservableObject {
         }
     }
 
-    /// 버튼 표시 설정을 활성 버튼 순서(Quit → Close → Minimize → Zoom → Fullscreen)로 반환한다.
+    /// 버튼 표시 설정을 활성 버튼 순서(Quit → Close → Minimize → Zoom → Fill → Fullscreen)로 반환한다.
     /// OverlayView 렌더 순서와 반드시 일치해야 좌표가 어긋나지 않는다(DESIGN.md 함정 25).
     private var activeButtonActions: [WindowAction] {
         let defaults = UserDefaults.standard
@@ -669,6 +669,9 @@ final class Core: ObservableObject {
         }
         if isEnabled(SettingsDefaults.Key.showZoomButton, SettingsDefaults.showZoomButton) {
             actions.append(.zoom)
+        }
+        if isEnabled(SettingsDefaults.Key.showFillButton, SettingsDefaults.showFillButton) {
+            actions.append(.fill)
         }
         if isEnabled(
             SettingsDefaults.Key.showFullscreenButton, SettingsDefaults.showFullscreenButton)
@@ -710,6 +713,14 @@ final class Core: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
                 self?.optionClickZoomButton(window: window)
             }
+        case .fill:
+            logger.info("Fill triggered on window: \(windowName)")
+            // fill도 zoom과 마찬가지로 MC 위에서 실행하면 결과를 볼 수 없으므로 먼저 닫는다.
+            hideOverlay(keepInputMonitoring: true)
+            exitMissionControlWithEscapeKey()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                self?.performFillAction(window: window)
+            }
         case .fullscreen:
             logger.info("Fullscreen triggered on window: \(windowName)")
             performFullScreenAction(window: window)
@@ -736,6 +747,58 @@ final class Core: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
             self?.optionClickZoomButton(window: window)
         }
+    }
+
+    /// Fill: 대상 창이 속한 스크린의 visibleFrame(메뉴바·Dock 제외)에 창을 정확히 채운다.
+    /// Zoom과 달리 앱의 최적 크기를 따르지 않고 화면을 강제로 채운다.
+    private func performFillAction(window: WindowInfo) {
+        let application = AXUIElementCreateApplication(window.processIdentifier)
+        for applicationWindow in application.windows() {
+            guard let axWindowID = applicationWindow.cgWindowId(),
+                axWindowID == window.cgWindowID
+            else { continue }
+
+            let primaryScreenHeight =
+                NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
+                ?? NSScreen.screens.first?.frame.height ?? 0
+            let appKitFrame = CGRect(
+                x: window.frame.minX, y: primaryScreenHeight - window.frame.maxY,
+                width: window.frame.width, height: window.frame.height)
+            let targetCenter = CGPoint(x: appKitFrame.midX, y: appKitFrame.midY)
+            guard let screen = NSScreen.screens.first(where: { $0.frame.contains(targetCenter) })
+            else {
+                logger.error("Could not find the screen for window \(window.cgWindowID).")
+                return
+            }
+
+            let visibleFrame = screen.visibleFrame
+            var position = CGPoint(
+                x: visibleFrame.minX, y: primaryScreenHeight - visibleFrame.maxY)
+            var size = visibleFrame.size
+            guard let positionValue = AXValueCreate(.cgPoint, &position),
+                let sizeValue = AXValueCreate(.cgSize, &size)
+            else {
+                logger.error("Failed to create AXValue for fill.")
+                return
+            }
+
+            let positionResult = AXUIElementSetAttributeValue(
+                applicationWindow, kAXPositionAttribute as CFString, positionValue)
+            let sizeResult = AXUIElementSetAttributeValue(
+                applicationWindow, kAXSizeAttribute as CFString, sizeValue)
+            if positionResult == .success, sizeResult == .success {
+                logger.info("Filled screen via AXPosition/AXSize on window \(window.cgWindowID)")
+            } else {
+                logger.error(
+                    "Fill failed: position=\(positionResult.rawValue) size=\(sizeResult.rawValue)."
+                )
+            }
+            return
+        }
+
+        logger.warning(
+            "No matching AXUIElement found for fill on window \(window.cgWindowID) (PID \(window.processIdentifier))"
+        )
     }
 
     /// 대상 창의 zoom 버튼 중심에 ⌥ 수정자를 붙인 클릭을 게시한다.

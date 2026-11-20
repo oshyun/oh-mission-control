@@ -21,6 +21,7 @@ private extension WindowAction {
         case .close: return "Close Window"
         case .minimize: return "Minimize Window"
         case .zoom: return "Zoom Window"
+        case .fill: return "Fill Screen"
         case .fullscreen: return "Toggle Fullscreen"
         case .moveToPreviousSpace: return "Move to Previous Space"
         case .moveToNextSpace: return "Move to Next Space"
@@ -209,6 +210,8 @@ struct SettingsView: View {
         SettingsDefaults.showMinimizeButton
     @AppStorage(SettingsDefaults.Key.showZoomButton) private var showZoomButton: Bool =
         SettingsDefaults.showZoomButton
+    @AppStorage(SettingsDefaults.Key.showFillButton) private var showFillButton: Bool =
+        SettingsDefaults.showFillButton
     @AppStorage(SettingsDefaults.Key.showFullscreenButton) private var showFullscreenButton: Bool =
         SettingsDefaults.showFullscreenButton
     // Theme Picker는 제거했다: 오버레이는 통합 디자인(OverlayView 문서 참조)으로 재설계돼
@@ -299,6 +302,7 @@ struct SettingsView: View {
                 SettingsToggleRow(title: "Close Button", subtitle: "Close the hovered window.", isOn: $showCloseButton)
                 SettingsToggleRow(title: "Minimize Button", subtitle: "Minimize the hovered window.", isOn: $showMinimizeButton)
                 SettingsToggleRow(title: "Zoom Button", subtitle: "Fill the screen with the hovered window (option-click green button).", isOn: $showZoomButton)
+                SettingsToggleRow(title: "Fill Button", subtitle: "Fill the visible screen with the hovered window (ignores the app's ideal size).", isOn: $showFillButton)
                 SettingsToggleRow(title: "Fullscreen Button", subtitle: "Enter full screen for the hovered window (green button).", isOn: $showFullscreenButton)
             }
 
