@@ -69,8 +69,10 @@ final class Core: ObservableObject {
     private var lastKnownMissionControlState: MissionControlState = .inactive
     private var windowFetchTimer: Timer?
     private var previousWindowFrameSnapshot: [CGWindowID: CGRect]?
-    private var overlayWindow: NSWindow?
-    private var overlayContentView: NSHostingView<OverlayView>?
+    /// 디스플레이마다 하나씩 미리 만든 오버레이 backing 창과 콘텐츠.
+    /// WindowServer가 SLSSetWindowTransform으로 이동한 프레젠테이션을 backing 창이
+    /// 속한 디스플레이로 클리핑하므로, 디스플레이별 backing 창이 필요하다(멀티 모니터 대응).
+    private var overlaySurfaces: [(window: NSWindow, contentView: NSHostingView<OverlayView>)] = []
 
     private var activeMouseButtons: Set<CGMouseButton> = []
     private var isMouseEventActive: Bool { !activeMouseButtons.isEmpty }
@@ -130,6 +132,11 @@ final class Core: ObservableObject {
             self, selector: #selector(activeSpaceDidChange),
             name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
 
+        // 디스플레이 연결/해제 시 backing 창을 다시 준비한다(멀티 모니터 대응).
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(screenConfigurationDidChange),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil)
+
         logger.info("Core started.")
     }
 
@@ -162,6 +169,14 @@ final class Core: ObservableObject {
         }
     }
 
+    /// 디스플레이 구성이 바뀌면 backing 창을 스크린 구성에 맞춰 다시 만든다.
+    /// MC 활성 중 재생성된 창은 현재 MC 세션에 편입되지 않으므로 다음 진입부터 적용된다.
+    @objc private func screenConfigurationDidChange() {
+        destroyOverlayWindow()
+        prepareOverlayWindow()
+        logger.info("Screens changed; overlay windows re-prepared.")
+    }
+
     @objc private func activeSpaceDidChange() {
         guard isOverlayShown else { return }
         logger.info("Active space changed, recreating overlay.")
@@ -183,7 +198,7 @@ final class Core: ObservableObject {
             guard let self, self.isMouseEventActive, self.isOverlayShown,
                 let rect = self.overlayRect, !rect.contains(location)
             else { return }
-            self.overlayContentView?.isHidden = true
+            self.setOverlayContentHidden(true)
         }
 
         guard isOverlayShown else { return false }
@@ -467,7 +482,7 @@ final class Core: ObservableObject {
         isOverlayShown = framesAreStable
 
         guard framesAreStable else {
-            overlayContentView?.isHidden = true
+            setOverlayContentHidden(true)
             overlayRect = nil
             hoveredWindow = nil
             selectedWindowIndex = nil
@@ -477,10 +492,15 @@ final class Core: ObservableObject {
         if let mouseLocation = CGEvent(source: nil)?.location { updateOverlay(at: mouseLocation) }
     }
 
+    /// 모든 디스플레이의 오버레이 콘텐츠 표시 여부를 한 번에 설정한다.
+    private func setOverlayContentHidden(_ hidden: Bool) {
+        for surface in overlaySurfaces { surface.contentView.isHidden = hidden }
+    }
+
     func hideOverlay(keepInputMonitoring: Bool = false) {
         previousWindowFrameSnapshot = nil
         isOverlayShown = false
-        overlayContentView?.isHidden = true
+        setOverlayContentHidden(true)
         overlayRect = nil
         hoveredWindow = nil
         selectedWindowIndex = nil
@@ -518,7 +538,7 @@ final class Core: ObservableObject {
             else {
                 hoveredWindow = nil
                 overlayRect = nil
-                overlayContentView?.isHidden = true
+                setOverlayContentHidden(true)
                 return
             }
 
@@ -551,32 +571,32 @@ final class Core: ObservableObject {
         let newFrame = CGRect(
             x: window.frame.minX, y: convertedY, width: windowWidth, height: windowHeight)
 
-        if let overlayWindow, let overlayContentView {
-            if #available(macOS 27.0, *) {
-                let positioned = OverlayWindowPositioner.setFrame(
-                    newFrame, for: overlayWindow,
-                    cgOrigin: CGPoint(x: window.frame.minX, y: window.frame.minY))
-                // 배치 진단: 실패하는 모니터에서 어떤 좌표가 계산되는지 추적한다.
-                logger.info(
-                    "placeOverlay: targetWindow=\(String(describing: window.frame), privacy: .public) backing=\(String(describing: overlayWindow.frame), privacy: .public) newFrame=\(String(describing: newFrame), privacy: .public) transform=\(positioned)"
-                )
-                if positioned {
-                    // transform 성공 시 콘텐츠는 백킹 서피스 좌상단 기준 상단 정렬(함정 9).
-                    overlayContentView.frame = NSRect(
-                        x: 0, y: overlayWindow.frame.height - newFrame.height,
-                        width: newFrame.width, height: newFrame.height)
-                } else {
-                    overlayWindow.setFrame(newFrame, display: false, animate: false)
-                    overlayContentView.frame = NSRect(
-                        origin: .zero, size: newFrame.size)
-                }
+        // 대상 창이 속한 디스플레이의 backing 창을 사용한다. 프레젠테이션은
+        // backing 창의 디스플레이로 클리핑되므로 디스플레이별 창이 필수다.
+        guard let surface = overlaySurface(for: window.frame) else { return }
+        let overlayWindow = surface.window
+        let overlayContentView = surface.contentView
+
+        if #available(macOS 27.0, *) {
+            let positioned = OverlayWindowPositioner.setFrame(
+                newFrame, for: overlayWindow,
+                cgOrigin: CGPoint(x: window.frame.minX, y: window.frame.minY))
+            if positioned {
+                // transform 성공 시 콘텐츠는 백킹 서피스 좌상단 기준 상단 정렬(함정 9).
+                overlayContentView.frame = NSRect(
+                    x: 0, y: overlayWindow.frame.height - newFrame.height,
+                    width: newFrame.width, height: newFrame.height)
             } else {
                 overlayWindow.setFrame(newFrame, display: false, animate: false)
-                overlayContentView.frame = NSRect(origin: .zero, size: newFrame.size)
+                overlayContentView.frame = NSRect(
+                    origin: .zero, size: newFrame.size)
             }
-            overlayContentView.isHidden = false
-            overlayContentView.needsDisplay = true
+        } else {
+            overlayWindow.setFrame(newFrame, display: false, animate: false)
+            overlayContentView.frame = NSRect(origin: .zero, size: newFrame.size)
         }
+        overlayContentView.isHidden = false
+        overlayContentView.needsDisplay = true
 
         overlaySizing = sizing
         overlayRect = CGRect(
@@ -588,6 +608,26 @@ final class Core: ObservableObject {
         }) {
             selectedWindowIndex = index
         }
+    }
+
+    /// 대상 창 프레임이 속한 디스플레이의 오버레이 backing 표면을 반환한다.
+    private func overlaySurface(
+        for targetFrame: CGRect
+    ) -> (window: NSWindow, contentView: NSHostingView<OverlayView>)? {
+        guard !overlaySurfaces.isEmpty else { return nil }
+
+        // CG(좌상단) → AppKit(좌하단) 전역 변환(함정 3) 후 창 중심이 속한 스크린을 찾는다.
+        let primaryScreenHeight =
+            NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
+            ?? NSScreen.screens.first?.frame.height ?? 0
+        let appKitFrame = CGRect(
+            x: targetFrame.minX, y: primaryScreenHeight - targetFrame.maxY,
+            width: targetFrame.width, height: targetFrame.height)
+        let targetCenter = CGPoint(x: appKitFrame.midX, y: appKitFrame.midY)
+        let targetScreen = NSScreen.screens.first { $0.frame.contains(targetCenter) }
+
+        guard let targetScreen else { return overlaySurfaces.first }
+        return overlaySurfaces.first { $0.window.screen == targetScreen } ?? overlaySurfaces.first
     }
 
     // MARK: - 클릭 히트테스트 (Phase 7)
@@ -825,56 +865,60 @@ final class Core: ObservableObject {
     // MARK: - 오버레이 윈도우 (Phase 2)
 
     private func prepareOverlayWindow() {
-        guard overlayWindow == nil else { return }
-
-        // 모든 스크린의 union = 데스크톱 프레임.
-        let desktopFrame = NSScreen.screens.reduce(CGRect.null) { frame, screen in
-            frame.union(screen.frame)
-        }
-        guard !desktopFrame.isNull, !desktopFrame.isEmpty else {
-            logger.error("Could not determine the desktop frame for the overlay window.")
+        guard overlaySurfaces.isEmpty else { return }
+        guard !NSScreen.screens.isEmpty else {
+            logger.error("Could not determine the screens for overlay windows.")
             return
         }
 
         // 초기 크기는 OverlayWindowPositioner.initialWindowSize SSOT만 사용한다(함정 25·26).
         let initialSize = OverlayWindowPositioner.initialWindowSize
 
-        let initialFrame = CGRect(origin: desktopFrame.origin, size: initialSize)
-        let window = NSWindow(
-            contentRect: initialFrame, styleMask: [.borderless], backing: .buffered, defer: false)
-        window.level = .screenSaver
-        window.collectionBehavior = [
-            .canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle
-        ]
-        window.backgroundColor = .clear
-        window.isOpaque = false
-        window.hasShadow = false
-        window.animationBehavior = .none
-        // 클릭 소비는 CGEvent tap이 담당한다. 창이 마우스를 받으면 중복/실패한다(함정 7).
-        window.ignoresMouseEvents = true
-        window.isReleasedWhenClosed = false
+        // 디스플레이마다 backing 창을 하나씩 만들고 각 스크린 좌상단에 둔다.
+        // 프레젠테이션이 backing 창의 디스플레이로 클리핑되므로(멀티 모니터 함정)
+        // 대상 창의 디스플레이에 backing 창이 있어야 오버레이가 보인다.
+        for screen in NSScreen.screens {
+            let initialFrame = CGRect(
+                x: screen.frame.minX, y: screen.frame.maxY - initialSize.height,
+                width: initialSize.width, height: initialSize.height)
+            let window = NSWindow(
+                contentRect: initialFrame, styleMask: [.borderless], backing: .buffered,
+                defer: false)
+            window.level = .screenSaver
+            window.collectionBehavior = [
+                .canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle
+            ]
+            window.backgroundColor = .clear
+            window.isOpaque = false
+            window.hasShadow = false
+            window.animationBehavior = .none
+            // 클릭 소비는 CGEvent tap이 담당한다. 창이 마우스를 받으면 중복/실패한다(함정 7).
+            window.ignoresMouseEvents = true
+            window.isReleasedWhenClosed = false
 
-        let contentView = NSView(frame: NSRect(origin: .zero, size: initialSize))
-        contentView.wantsLayer = true
-        contentView.layer?.backgroundColor = NSColor.clear.cgColor
-        window.contentView = contentView
+            let contentView = NSView(frame: NSRect(origin: .zero, size: initialSize))
+            contentView.wantsLayer = true
+            contentView.layer?.backgroundColor = NSColor.clear.cgColor
+            window.contentView = contentView
 
-        let hostingView = NSHostingView(rootView: OverlayView())
-        hostingView.isHidden = true
-        contentView.addSubview(hostingView)
+            let hostingView = NSHostingView(rootView: OverlayView())
+            hostingView.isHidden = true
+            contentView.addSubview(hostingView)
 
-        overlayWindow = window
-        overlayContentView = hostingView
+            overlaySurfaces.append((window: window, contentView: hostingView))
 
-        // MC 시작 전에 떠 있어야 WindowServer가 MC 위로 올려준다(함정 5).
-        window.orderFrontRegardless()
+            // MC 시작 전에 떠 있어야 WindowServer가 MC 위로 올려준다(함정 5).
+            window.orderFrontRegardless()
+        }
+        logger.info("Overlay windows prepared for \(self.overlaySurfaces.count) display(s).")
     }
 
     private func destroyOverlayWindow() {
-        overlayContentView?.removeFromSuperview()
-        overlayContentView = nil
-        overlayWindow?.close()
-        overlayWindow = nil
+        for surface in overlaySurfaces {
+            surface.contentView.removeFromSuperview()
+            surface.window.close()
+        }
+        overlaySurfaces.removeAll()
     }
 
     // MARK: - 재시작 핸드셰이크 (Phase 2.2)
