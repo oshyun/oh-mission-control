@@ -556,6 +556,10 @@ final class Core: ObservableObject {
                 let positioned = OverlayWindowPositioner.setFrame(
                     newFrame, for: overlayWindow,
                     cgOrigin: CGPoint(x: window.frame.minX, y: window.frame.minY))
+                // 배치 진단: 실패하는 모니터에서 어떤 좌표가 계산되는지 추적한다.
+                logger.debug(
+                    "placeOverlay: targetWindow=\(String(describing: window.frame)) backing=\(String(describing: overlayWindow.frame)) newFrame=\(String(describing: newFrame)) transform=\(positioned)"
+                )
                 if positioned {
                     // transform 성공 시 콘텐츠는 백킹 서피스 좌상단 기준 상단 정렬(함정 9).
                     overlayContentView.frame = NSRect(
