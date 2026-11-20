@@ -9,7 +9,7 @@ DESIGN.md(전체 파이프라인·함정 29개)와 함께 읽는다.
 - `Sources/oh-mission-control/Shared/SettingsDefaults.swift` — UserDefaults 키·기본값 SSOT
 - `Sources/oh-mission-control/Shared/OverlaySizing.swift` — 오버레이 치수 SSOT
 - `Sources/oh-mission-control/Shared/KeyboardKey.swift` — keyCode 매핑 (화살표 포함)
-- `Sources/oh-mission-control/Shared/PrivateAPIs.swift` — 비공개 심볼 선언 SSOT
+- `Sources/oh-mission-control/Shared/PrivateAPIs.swift` — 비공개 심볼 선언 SSOT (`CoreDockSendNotification`, `kAXFullScreenAttribute`, `_AXUIElementGetWindow`, `CGSMainConnectionID`, SkyLight dlopen 심볼 5종: SLSSetWindowTransform / SLSRequestNotificationsForWindows / SLSRegisterConnectionNotifyProc / CGSMoveWindowsToManagedSpace / CGSCopySpaces)
 - `Sources/oh-mission-control/Shared/WindowInfo.swift` — `WindowInfo`, `MissionControlState`
 
 ## Core (파이프라인 총괄 싱글턴) — 외부 표면
