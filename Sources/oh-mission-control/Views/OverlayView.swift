@@ -232,10 +232,11 @@ private struct OverlayActionButton: View {
             Image(systemName: "plus.viewfinder")
         case .fill:
             // 코너까지 확장해 화면을 채움을 나타내는 아이콘.
-            Image(systemName: "arrow.up.left.and.arrow.down.right")
+            // SF Symbol 네이밍이 직관과 반대라(컴포넌트 순서 = 꼬리 위치) 미러 심볼이 확장형이다.
+            Image(systemName: "arrow.down.right.and.arrow.up.left")
         case .fullscreen:
             // 전체화면 진입(⤢ 대각선 양방향 화살표)을 나타내는 아이콘.
-            Image(systemName: "arrow.up.right.and.arrow.down.left")
+            Image(systemName: "arrow.down.left.and.arrow.up.right")
         case .moveToPreviousSpace, .moveToNextSpace, .none:
             // 오버레이 버튼으로 렌더되는 액션은 위 6종뿐이다.
             Image(systemName: "minus")
