@@ -58,5 +58,13 @@ zip -qry "$APP_NAME.zip" "$APP_NAME.app"
 if [ -f "$APP_NAME-signing.cer" ]; then
   zip -q "$APP_NAME.zip" "$APP_NAME-signing.cer" install.sh
 fi
-ls -la "$APP_NAME.zip"
-echo "Done: $APP_NAME.zip (앱 + 공개인증서 + 설치스크립트)"
+
+# DMG: 같은 구성물을 담은 디스크 이미지. 출력을 dist 밖에 두고 이동해 자기 자신을
+# 담는 재귀를 피한다.
+rm -f "$APP_NAME.dmg"
+# hdiutil이 출력 경로에 .dmg를 강제로 붙이므로 임시 이름으로 만든 뒤 이동한다.
+hdiutil create -volname "$APP_NAME" -srcfolder "$DIST_DIR" -ov -format UDZO \
+    "$DIST_DIR/../$APP_NAME.dmg.tmp" >/dev/null
+mv "$DIST_DIR/../$APP_NAME.dmg.tmp.dmg" "$DIST_DIR/$APP_NAME.dmg"
+ls -la "$APP_NAME.zip" "$APP_NAME.dmg"
+echo "Done: $APP_NAME.zip / $APP_NAME.dmg (앱 + 공개인증서 + 설치스크립트)"
