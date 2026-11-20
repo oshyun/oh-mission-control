@@ -759,11 +759,11 @@ final class Core: ObservableObject {
 
     /// ⌃⌘F 전체화면: hover/선택 창의 AX 창에 kAXFullScreenAttribute를 토글한다.
     /// AXFullScreen은 Mission Control이 활성 동안에는 적용되지 않으므로
-    /// 먼저 Dock의 AXExposeExit 액션으로 MC를 닫은 뒤 토글한다.
+    /// 먼저 Escape 키 이벤트를 게시해 MC를 닫은 뒤 토글한다.
     /// 실패 시 로깅만 한다(ARCHITECTURE.md 신규 확장 1).
     private func performFullScreenAction(window: WindowInfo) {
         hideOverlay(keepInputMonitoring: true)
-        exitMissionControlViaDock()
+        exitMissionControlWithEscapeKey()
 
         // MC 종료 애니메이션이 끝난 뒤에야 AXFullScreen이 적용된다.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
@@ -771,21 +771,18 @@ final class Core: ObservableObject {
         }
     }
 
-    /// Dock AXUIElement의 AXExposeExit 액션을 수행해 Mission Control을 닫는다.
-    /// 비공개 expose.awake 알림과 달리 공개 AX 액션이라 MC를 확실히 종료한다.
-    private func exitMissionControlViaDock() {
-        guard let dockProcess = NSWorkspace.shared.runningApplications.first(where: {
-            $0.bundleIdentifier == "com.apple.dock"
-        }) else {
-            logger.error("Dock process not found; cannot exit Mission Control.")
+    /// Escape 키 이벤트를 게시해 Mission Control을 닫는다. Dock의 AXExposeExit는
+    /// 액션 미지원(-25206)이라 시스템 표준인 Escape이 가장 확실한 종료 수단이다.
+    private func exitMissionControlWithEscapeKey() {
+        let escapeKeyCode: CGKeyCode = 53
+        guard let source = CGEventSource(stateID: .hidSystemState) else {
+            logger.error("Failed to create CGEventSource for Escape key.")
             return
         }
-
-        let dockElement = AXUIElementCreateApplication(dockProcess.processIdentifier)
-        let result = AXUIElementPerformAction(dockElement, "AXExposeExit" as CFString)
-        if result != .success {
-            logger.error("AXExposeExit failed: \(result.rawValue).")
-        }
+        let keyDown = CGEvent(keyboardEventSource: source, virtualKey: escapeKeyCode, keyDown: true)
+        let keyUp = CGEvent(keyboardEventSource: source, virtualKey: escapeKeyCode, keyDown: false)
+        keyDown?.post(tap: .cghidEventTap)
+        keyUp?.post(tap: .cghidEventTap)
     }
 
     private func toggleAXFullScreen(window: WindowInfo) {

@@ -53,7 +53,7 @@ enum SettingsDefaults {
     static let shortcutQuit: Bool = false
     static let shortcutClose: Bool = false
     static let shortcutMinimize: Bool = false
-    static let shortcutMaximize: Bool = false
+    static let shortcutMaximize: Bool = true
     static let shortcutFullscreen: Bool = true
     static let shortcutActivateWindow: Bool = true
 
