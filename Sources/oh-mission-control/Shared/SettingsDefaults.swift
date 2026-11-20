@@ -54,9 +54,9 @@ enum SettingsDefaults {
     static let updateDuration: Double = 0.1
     static let mouseUpdateDuration: Double = 0.1
 
-    static let shortcutQuit: Bool = false
-    static let shortcutClose: Bool = false
-    static let shortcutMinimize: Bool = false
+    static let shortcutQuit: Bool = true
+    static let shortcutClose: Bool = true
+    static let shortcutMinimize: Bool = true
     static let shortcutMaximize: Bool = true
     static let shortcutFullscreen: Bool = true
     static let shortcutActivateWindow: Bool = true
