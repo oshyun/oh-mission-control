@@ -38,11 +38,14 @@ struct OverlayView: View {
 
     var body: some View {
         if let sizing = core.overlaySizing {
-            content(with: sizing)
-                // 유리 효과와 그림자가 호스팅 윈도우 안에 잘리지 않도록 margin만큼 여유를 남긴다.
-                // Core가 계산하는 overlayRect·윈도우 크기도 같은 margin을 더하므로 정렬이 유지된다.
-                .padding(sizing.margin)
-                .opacity(core.isOverlayShown ? 1 : 0)
+            VStack(spacing: 2) {
+                content(with: sizing)
+                buttonTooltip(sizing: sizing)
+            }
+            // 유리 효과와 그림자가 호스팅 윈도우 안에 잘리지 않도록 margin만큼 여유를 남긴다.
+            // Core가 계산하는 overlayRect·윈도우 크기도 같은 margin을 더하므로 정렬이 유지된다.
+            .padding(sizing.margin)
+            .opacity(core.isOverlayShown ? 1 : 0)
         }
     }
 
@@ -90,6 +93,25 @@ struct OverlayView: View {
         .shadow(
             color: Color.black.opacity(0.25), radius: sizing.shadowRadius, x: 0,
             y: sizing.shadowYOffset)
+    }
+
+    /// 버튼 아래 액션 이름 표시. 커서가 버튼 위에 있을 때만 나타난다.
+    /// 영역 자체는 항상 tooltipHeight를 차지해 레이아웃이 흔들리지 않게 한다.
+    @ViewBuilder
+    private func buttonTooltip(sizing: OverlaySizing) -> some View {
+        ZStack {
+            Color.clear.frame(height: sizing.tooltipHeight)
+            if let action = core.hoveredButtonAction {
+                Text(action.overlayButtonLabel)
+                    .font(.system(size: 10 * sizing.scale, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(.thinMaterial, in: Capsule())
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.12), value: core.hoveredButtonAction)
     }
 
     /// 현재 hover 중인 창이 방향키 탐색 커서가 가리키는 창과 같은지.

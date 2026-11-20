@@ -12,24 +12,6 @@ private enum SettingsTab: Hashable {
     case shortcuts
 }
 
-// MARK: - Display Names (Shared 타입을 수정하지 않고 여기서만 표시 이름 부여)
-
-private extension WindowAction {
-    var displayName: String {
-        switch self {
-        case .quit: return "Quit Application"
-        case .close: return "Close Window"
-        case .minimize: return "Minimize Window"
-        case .zoom: return "Zoom Window"
-        case .fill: return "Fill Screen"
-        case .fullscreen: return "Toggle Fullscreen"
-        case .moveToPreviousSpace: return "Move to Previous Space"
-        case .moveToNextSpace: return "Move to Next Space"
-        case .none: return "No Action"
-        }
-    }
-}
-
 // MARK: - Reusable Rows
 
 /// 접근성 권한 상태를 1초 간격으로 폴링해 표시하는 행.

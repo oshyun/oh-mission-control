@@ -505,6 +505,7 @@ final class Core: ObservableObject {
         setOverlayContentHidden(true)
         overlayRect = nil
         hoveredWindow = nil
+        hoveredButtonAction = nil
         selectedWindowIndex = nil
 
         if keepInputMonitoring { return }
@@ -565,7 +566,9 @@ final class Core: ObservableObject {
         let buttonCount = activeButtonActions.count
         let overlayWidth = sizing.width(buttonCount: buttonCount)
         let windowWidth = overlayWidth + 2 * sizing.margin
-        let windowHeight = sizing.height + 2 * sizing.margin
+        // 윈도우 높이에 액션 이름 표시 영역(tooltipHeight)을 포함한다. 표시 rect와
+        // 히트테스트(overlayRect)는 버튼 막대 기준이므로 그대로 유지된다.
+        let windowHeight = sizing.height + 2 * sizing.margin + sizing.tooltipHeight
 
         // CG 좌상단 원점 → AppKit 좌하단 원점 변환(DESIGN.md 함정 3).
         // 변환 기준은 반드시 원점(0, 0)을 가진 프라이머리 스크린 높이다.

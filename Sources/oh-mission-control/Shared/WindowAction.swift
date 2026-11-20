@@ -23,3 +23,35 @@ enum OverlayTheme: String, CaseIterable {
     case minimal
     case liquidGlass
 }
+
+extension WindowAction {
+    /// 설정창 등 상세 표시용 이름.
+    var displayName: String {
+        switch self {
+        case .quit: return "Quit Application"
+        case .close: return "Close Window"
+        case .minimize: return "Minimize Window"
+        case .zoom: return "Zoom Window"
+        case .fill: return "Fill Screen"
+        case .fullscreen: return "Toggle Fullscreen"
+        case .moveToPreviousSpace: return "Move to Previous Space"
+        case .moveToNextSpace: return "Move to Next Space"
+        case .none: return "No Action"
+        }
+    }
+
+    /// 오버레이 버튼 hover 표시용 짧은 이름.
+    var overlayButtonLabel: String {
+        switch self {
+        case .quit: return "Quit"
+        case .close: return "Close"
+        case .minimize: return "Minimize"
+        case .zoom: return "Zoom"
+        case .fill: return "Fill"
+        case .fullscreen: return "Fullscreen"
+        case .moveToPreviousSpace: return "← Previous Space"
+        case .moveToNextSpace: return "Next Space →"
+        case .none: return ""
+        }
+    }
+}

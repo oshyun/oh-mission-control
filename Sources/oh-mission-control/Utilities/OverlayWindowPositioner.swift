@@ -21,9 +21,10 @@ enum OverlayWindowPositioner {
         guard usesWindowTransforms else { return CGSize(width: 1, height: 1) }
 
         let sizing = OverlaySizing(scale: OverlaySizing.scaleRange.upperBound)
+        // 너비는 6버튼(quit/close/minimize/zoom/fill/fullscreen) 기준으로 여유를 둔다.
         return CGSize(
-            width: sizing.width(buttonCount: 4) + 2 * sizing.margin,
-            height: sizing.height + 2 * sizing.margin)
+            width: sizing.width(buttonCount: 6) + 2 * sizing.margin,
+            height: sizing.height + 2 * sizing.margin + sizing.tooltipHeight)
     }
 
     static func setFrame(_ frame: NSRect, for window: NSWindow, cgOrigin: CGPoint) -> Bool {

@@ -22,6 +22,9 @@ struct OverlaySizing {
     var shadowYOffset: CGFloat { scale }
     var buttonStride: CGFloat { buttonSize + spacing }
     var height: CGFloat { buttonSize + 2 * verticalPadding }
+    /// 버튼 아래 액션 이름 표시 영역 높이. 오버레이 윈도우 높이에 포함되며,
+    /// 표시 영역이 늘어나도 표시 대상 rect와 히트테스트가 그대로 유지된다.
+    var tooltipHeight: CGFloat { 15 * scale }
 
     func width(buttonCount: Int) -> CGFloat {
         2 * horizontalPadding + CGFloat(buttonCount) * buttonSize + CGFloat(max(0, buttonCount - 1))
