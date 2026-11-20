@@ -45,7 +45,7 @@ typealias WindowServerNotificationCallback =
 /// 오버레이 윈도우 presentation을 이동한다. macOS 27+에서 NSWindow.setFrame이
 /// Mission Control 네이티브 애니메이션을 유발하므로 역 변환(translationX: -cgOrigin)만 적용한다.
 /// CG 좌표 원점 변환: 지정 변환은 (0, 0)으로 만들 위치의 음수 값이어야 한다.
-let SLSSetWindowTransform: ((UInt32, CGWindowID, CGAffineTransform) -> Int32)? =
+let SLSSetWindowTransform: (@convention(c) (UInt32, CGWindowID, CGAffineTransform) -> Int32)? =
     loadSkyLightFunction("SLSSetWindowTransform")
 
 /// 창 ID 구독을 요청한다. 최소 1개 창 구독이 있어야 connection-wide 이벤트가 전달되기 시작한다.
