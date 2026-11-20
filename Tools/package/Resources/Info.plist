@@ -8,6 +8,8 @@
     <string>app.ohyun.oh-mission-control</string>
     <key>CFBundleName</key>
     <string>oh-mission-control</string>
+    <key>CFBundleIconFile</key>
+    <string>oh-mission-control</string>
     <key>CFBundleDisplayName</key>
     <string>oh-mission-control</string>
     <key>CFBundlePackageType</key>

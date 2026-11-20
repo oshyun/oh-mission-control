@@ -5,13 +5,16 @@
 # 3. ad-hoc 코드 서명 (개인 사용 — 공증 불필요)
 # 4. dist/oh-mission-control.zip 생성
 #
-# 다른 Mac에서 권한(TCC)이 번호를 기억하려면 서명이 일관돼야 한다. ad-hoc("Sign to Run Locally")
-# 은 머신마다 다르게 서명되므로, 여러 대에 배포할 때는 Apple Development 서명이 있으면 사용:
-#   bash Tools/package/package.sh "Apple Development: YOUR NAME (XXXXXXXXXX)"
-# 인자가 없으면 ad-hoc 서명한다.
+# 다른 Mac에서 권한(TCC)이 번호를 기억하려면 서명이 일관돼야 한다. 기본값으로
+# 이 머신의 전용 키체인(oh-signing.keychain)에 설치된 "ohyun Personal Signing" 자체 서명
+# 인증서를 사용한다. 인자로 다른 identity(Apple Development 등)를 지정할 수도 있다.
 set -euo pipefail
 
-IDENTITY="${1:-}"
+IDENTITY="${1:-ohyun Personal Signing}"
+if ! security find-identity -v -p codesigning | grep -q "$IDENTITY"; then
+  echo "signing identity '$IDENTITY' not found; falling back to ad-hoc."
+  IDENTITY="-"
+fi
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 APP_NAME="oh-mission-control"
 BUNDLE_ID="app.ohyun.oh-mission-control"
@@ -29,6 +32,9 @@ rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$BINARY" "$APP_DIR/Contents/MacOS/$APP_NAME"
 cp "$REPO/Tools/package/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
+if [ -f "$REPO/Tools/package/Resources/$APP_NAME.icns" ]; then
+  cp "$REPO/Tools/package/Resources/$APP_NAME.icns" "$APP_DIR/Contents/Resources/"
+fi
 
 echo "== code sign"
 if [ -n "$IDENTITY" ]; then
