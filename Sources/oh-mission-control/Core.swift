@@ -703,10 +703,13 @@ final class Core: ObservableObject {
             performOSWindowAction(window: window, attributeKey: kAXMinimizeButtonAttribute)
         case .zoom:
             logger.info("Zoom triggered on window: \(windowName)")
-            // zoom 순서 필수: MC 각성 → 오버레이 숨김 → AX 설정(DESIGN.md 함정 24).
-            _ = CoreDockSendNotification("com.apple.expose.awake" as CFString, 0)
+            // Zoom은 실제 창 위 초록 버튼에 ⌥+클릭을 시뮬레이션하므로 MC 위에서는
+            // 클릭이 MC 배경에 맞는다. 먼저 MC를 닫은 뒤 수행한다.
             hideOverlay(keepInputMonitoring: true)
-            performZoomAction(window: window)
+            exitMissionControlWithEscapeKey()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                self?.optionClickZoomButton(window: window)
+            }
         case .fullscreen:
             logger.info("Fullscreen triggered on window: \(windowName)")
             performFullScreenAction(window: window)
@@ -721,25 +724,46 @@ final class Core: ObservableObject {
         }
     }
 
-    /// Zoom(옵션+초록 버튼): 창을 스크린에 채운다. macOS 26+에서 AXZoomButton press는
-    /// 초록 버튼 단일 클릭(전체화면)과 동일하므로 AXZoomWindow 속성 설정을 쓴다.
-    /// 실패하면 AXPosition/AXSize로 스크린 visibleFrame을 직접 지정한다(폴백).
+    /// Zoom(옵션+초록 버튼): 창의 zoom 버튼 위치를 AX로 읽어 ⌥+클릭을 게시한다.
+    /// 진짜 Zoom은 화면 채우기(fill)가 아니라 앱이 정한 최적 크기로의 토글 확장이며,
+    /// macOS 27에서 AXZoomWindow 속성은 미지원(-25205), AXZoomButton press는
+    /// 전체화면이라 이벤트 시뮬레이션이 유일하게 정확한 수단이다(실증 테스트로 확인).
     private func performZoomAction(window: WindowInfo) {
+        hideOverlay(keepInputMonitoring: true)
+        exitMissionControlWithEscapeKey()
+
+        // MC 종료 애니메이션이 끝난 뒤에야 클릭이 실제 창의 버튼에 닿는다.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            self?.optionClickZoomButton(window: window)
+        }
+    }
+
+    /// 대상 창의 zoom 버튼 중심에 ⌥ 수정자를 붙인 클릭을 게시한다.
+    private func optionClickZoomButton(window: WindowInfo) {
         let application = AXUIElementCreateApplication(window.processIdentifier)
         for applicationWindow in application.windows() {
             guard let axWindowID = applicationWindow.cgWindowId(),
                 axWindowID == window.cgWindowID
             else { continue }
 
-            let result = AXUIElementSetAttributeValue(
-                applicationWindow, kAXZoomWindowAttribute as CFString, kCFBooleanTrue)
-            if result == .success {
-                logger.info("Set AXZoomWindow on window \(window.cgWindowID)")
-            } else {
+            guard
+                let zoomButton = (try? applicationWindow.attribute(
+                    kAXZoomButtonAttribute, as: AXUIElement.self)) ?? nil,
+                let buttonPosition = zoomButton.axPosition(),
+                let buttonSize = zoomButton.axSize()
+            else {
                 logger.error(
-                    "AXZoomWindow set failed: \(result.rawValue); falling back to manual frame.")
-                fillWindowWithScreenVisibleFrame(window: window, axWindow: applicationWindow)
+                    "Zoom button unavailable on window \(window.cgWindowID); falling back to AXZoomWindow."
+                )
+                fallbackZoomWindowAttribute(window: window, axWindow: applicationWindow)
+                return
             }
+
+            let buttonCenter = CGPoint(
+                x: buttonPosition.x + buttonSize.width / 2,
+                y: buttonPosition.y + buttonSize.height / 2)
+            postOptionClick(at: buttonCenter)
+            logger.info("Option-clicked zoom button at \(String(describing: buttonCenter), privacy: .public) on window \(window.cgWindowID)")
             return
         }
 
@@ -748,45 +772,33 @@ final class Core: ObservableObject {
         )
     }
 
-    /// AXZoomWindow 미지원 폴백: 대상 창이 속한 스크린의 visibleFrame으로
-    /// 창 위치·크기를 직접 지정해 화면을 채운다(메뉴바·Dock 영역 제외).
-    private func fillWindowWithScreenVisibleFrame(window: WindowInfo, axWindow: AXUIElement) {
-        let primaryScreenHeight =
-            NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
-            ?? NSScreen.screens.first?.frame.height ?? 0
-        let appKitFrame = CGRect(
-            x: window.frame.minX, y: primaryScreenHeight - window.frame.maxY,
-            width: window.frame.width, height: window.frame.height)
-        let targetCenter = CGPoint(x: appKitFrame.midX, y: appKitFrame.midY)
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(targetCenter) })
-        else {
-            logger.error("Could not find the screen for window \(window.cgWindowID).")
-            return
-        }
-
-        let visibleFrame = screen.visibleFrame
-        let cgTopLeft = CGPoint(
-            x: visibleFrame.minX, y: primaryScreenHeight - visibleFrame.maxY)
-        var position = cgTopLeft
-        var size = visibleFrame.size
-        guard let positionValue = AXValueCreate(.cgPoint, &position),
-            let sizeValue = AXValueCreate(.cgSize, &size)
-        else {
-            logger.error("Failed to create AXValue for zoom fallback.")
-            return
-        }
-
-        let positionResult = AXUIElementSetAttributeValue(
-            axWindow, kAXPositionAttribute as CFString, positionValue)
-        let sizeResult = AXUIElementSetAttributeValue(
-            axWindow, kAXSizeAttribute as CFString, sizeValue)
-        if positionResult == .success, sizeResult == .success {
-            logger.info("Filled screen via AXPosition/AXSize on window \(window.cgWindowID)")
+    /// zoom 버튼이 없는 앱용 폴백: AXZoomWindow 속성 설정(지원 앱은 진짜 Zoom으로 토글된다).
+    private func fallbackZoomWindowAttribute(window: WindowInfo, axWindow: AXUIElement) {
+        let result = AXUIElementSetAttributeValue(
+            axWindow, kAXZoomWindowAttribute as CFString, kCFBooleanTrue)
+        if result == .success {
+            logger.info("Set AXZoomWindow on window \(window.cgWindowID)")
         } else {
-            logger.error(
-                "Zoom fallback failed: position=\(positionResult.rawValue) size=\(sizeResult.rawValue)."
-            )
+            logger.error("AXZoomWindow set failed: \(result.rawValue) on window \(window.cgWindowID).")
         }
+    }
+
+    /// 지정 좌표에 ⌥(Option) 수정자가 포함된 좌클릭 down/up을 게시한다.
+    private func postOptionClick(at point: CGPoint) {
+        guard let source = CGEventSource(stateID: .hidSystemState) else {
+            logger.error("Failed to create CGEventSource for option click.")
+            return
+        }
+        let mouseDown = CGEvent(
+            mouseEventSource: source, mouseType: .leftMouseDown,
+            mouseCursorPosition: point, mouseButton: .left)
+        let mouseUp = CGEvent(
+            mouseEventSource: source, mouseType: .leftMouseUp,
+            mouseCursorPosition: point, mouseButton: .left)
+        mouseDown?.flags = .maskAlternate
+        mouseUp?.flags = .maskAlternate
+        mouseDown?.post(tap: .cghidEventTap)
+        mouseUp?.post(tap: .cghidEventTap)
     }
 
     /// AX 버튼 attribute(kAXClose/Minimize/ZoomButtonAttribute)를 찾아 press한다.
