@@ -680,13 +680,14 @@ final class Core: ObservableObject {
     /// 같은 앱의 여러 창 구분은 반드시 CGWindowID 매칭으로 한다(DESIGN.md 함정 23).
     private func performOSWindowAction(window: WindowInfo, attributeKey: String) {
         let application = AXUIElementCreateApplication(window.processIdentifier)
-        guard let applicationWindows = (try? application.windows()) ?? nil else {
+        let applicationWindows = application.windows()
+        guard !applicationWindows.isEmpty else {
             logger.error("Failed to get AX windows for PID \(window.processIdentifier)")
             return
         }
 
         for applicationWindow in applicationWindows {
-            guard let axWindowID = (try? applicationWindow.cgWindowId()) ?? nil else { continue }
+            guard let axWindowID = applicationWindow.cgWindowId() else { continue }
             guard axWindowID == window.cgWindowID else { continue }
 
             guard let button = (try? applicationWindow.attribute(attributeKey, as: AXUIElement.self))
@@ -749,13 +750,14 @@ final class Core: ObservableObject {
 
     private func toggleAXFullScreen(window: WindowInfo) {
         let application = AXUIElementCreateApplication(window.processIdentifier)
-        guard let applicationWindows = (try? application.windows()) ?? nil else {
+        let applicationWindows = application.windows()
+        guard !applicationWindows.isEmpty else {
             logger.error("Failed to get AX windows for PID \(window.processIdentifier)")
             return
         }
 
         for applicationWindow in applicationWindows {
-            guard let applicationWindowID = (try? applicationWindow.cgWindowId()) ?? nil,
+            guard let applicationWindowID = applicationWindow.cgWindowId(),
                 applicationWindowID == window.cgWindowID
             else { continue }
 

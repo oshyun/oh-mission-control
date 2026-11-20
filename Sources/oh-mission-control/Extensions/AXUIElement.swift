@@ -95,7 +95,7 @@ extension AXUIElement {
     func windows() -> [AXUIElement] {
         guard let windowElements = try? attribute(kAXWindowsAttribute, as: [AXUIElement].self)
         else { return [] }
-        return windowElements ?? []
+        return windowElements
     }
 
     // MARK: - 액션 수행
