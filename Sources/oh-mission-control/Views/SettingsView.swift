@@ -252,6 +252,8 @@ struct SettingsView: View {
                 .tag(SettingsTab.shortcuts)
         }
         .frame(minWidth: 520, minHeight: 560)
+        // 타이틀바와 탭 바가 겹치는 것을 방지: 탭 바를 타이틀바 아래로 내린다.
+        .padding(.top, 24)
     }
 
     // MARK: General Tab
