@@ -35,8 +35,12 @@ func _AXUIElementGetWindow(_ window: AXUIElement, _ cgWindowID: inout CGWindowID
 func CGSMainConnectionID() -> UInt32
 
 /// connection-wide 알림 프로시저 등록. MissionControlMonitor가 사용한다.
+/// 콜백 시그니처는 WindowServer 계약: (event, data, dataLength, context, connection).
 typealias WindowServerNotificationCallback =
-    @convention(c) (UInt32, UInt32, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Void
+    @convention(c) (
+        _ event: UInt32, _ data: UnsafeMutableRawPointer?, _ dataLength: Int,
+        _ context: UnsafeMutableRawPointer?, _ connection: UInt32
+    ) -> Void
 
 // 아래 SkyLight 래퍼는 전부 옵셔널이다. 심볼 로드 실패(dlopen/dlsym)로 앱이 크래시하지 않도록
 // 전역 초기화에서 강제 언래핑하지 않으며, 호출부가 guard로 페일세이프 경로를 택한다.
@@ -50,13 +54,14 @@ let SLSSetWindowTransform: (@convention(c) (UInt32, CGWindowID, CGAffineTransfor
 
 /// 창 ID 구독을 요청한다. 최소 1개 창 구독이 있어야 connection-wide 이벤트가 전달되기 시작한다.
 let SLSRequestNotificationsForWindows:
-    (@convention(c) (UInt32, UnsafeMutablePointer<CGWindowID>?, Int) -> Int32)? =
+    (@convention(c) (UInt32, UnsafeMutablePointer<CGWindowID>?, Int32) -> Int32)? =
     loadSkyLightFunction("SLSRequestNotificationsForWindows")
 
 /// connection 알림 콜백을 등록한다. 콜백은 알림 스레드에서 호출되므로
 /// 콜백 안에서는 절대 상태/UI에 접근하지 말고 메인 큐로 넘기기만 한다.
+/// 이벤트 하나당 한 번 등록하며, 같은 콜백·context를 여러 이벤트에 재사용한다.
 let SLSRegisterConnectionNotifyProc:
-    (@convention(c) (UInt32, WindowServerNotificationCallback?, [Int32]?, UnsafeMutableRawPointer?)
+    (@convention(c) (UInt32, WindowServerNotificationCallback?, UInt32, UnsafeMutableRawPointer?)
         -> Int32)? = loadSkyLightFunction("SLSRegisterConnectionNotifyProc")
 
 /// 창들을 지정 스페이스로 이동한다. Space 이동 액션에서 사용한다.

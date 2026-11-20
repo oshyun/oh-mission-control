@@ -33,6 +33,9 @@ final class SettingsViewManager: NSObject, ObservableObject {
             settingsWindow.title =
                 Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String
                 ?? "oh-mission-control"
+            // macOS 26+에서 SwiftUI TabView가 탭 바를 타이틀바 영역에 통합 렌더링하므로
+            // 창 제목 텍스트를 숨겨 탭 바와 겹치지 않게 한다(시스템 설정 앱과 동일한 배치).
+            settingsWindow.titleVisibility = .hidden
 
             settingsWindowController = NSWindowController(window: settingsWindow)
         }

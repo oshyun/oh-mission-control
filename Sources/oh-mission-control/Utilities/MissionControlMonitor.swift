@@ -197,9 +197,10 @@ final class MissionControlMonitor {
         let refcon = Unmanaged.passUnretained(self).toOpaque()
         var didRegisterAllEvents = true
 
+        // SLSRegisterConnectionNotifyProc은 이벤트 하나당 한 번 등록한다.
         for event in WindowServerEvent.allCases {
             let result = registerNotifyProc(
-                connection, windowServerNotificationCallback, [Int32(event.rawValue)], refcon)
+                connection, windowServerNotificationCallback, event.rawValue, refcon)
             if result != 0 {
                 didRegisterAllEvents = false
                 logger.error(
@@ -296,7 +297,7 @@ final class MissionControlMonitor {
 
         var windowIDList = Array(observableWindowIDs)
         let result = requestNotifications(
-            CGSMainConnectionID(), &windowIDList, windowIDList.count)
+            CGSMainConnectionID(), &windowIDList, Int32(windowIDList.count))
         if result == 0 {
             subscribedWindowIDs = observableWindowIDs
         } else {
@@ -318,9 +319,9 @@ final class MissionControlMonitor {
 /// WindowServer가 알림 스레드에서 호출한다. 콜백 안에서 상태/UI에 접근하지 말고
 /// 메인 큐로 넘기기만 한다 (0.15초 debounce는 reconcileFromWindowServerSurfaces에서 처리).
 private let windowServerNotificationCallback: WindowServerNotificationCallback = {
-    _, _, _, refcon in
-    guard let refcon else { return }
-    let monitor = Unmanaged<MissionControlMonitor>.fromOpaque(refcon).takeUnretainedValue()
+    _, _, _, context, _ in
+    guard let context else { return }
+    let monitor = Unmanaged<MissionControlMonitor>.fromOpaque(context).takeUnretainedValue()
     monitor.reconcileFromWindowServerSurfaces()
 }
 
