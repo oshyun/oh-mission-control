@@ -557,7 +557,7 @@ final class Core: ObservableObject {
                     newFrame, for: overlayWindow,
                     cgOrigin: CGPoint(x: window.frame.minX, y: window.frame.minY))
                 // 배치 진단: 실패하는 모니터에서 어떤 좌표가 계산되는지 추적한다.
-                logger.debug(
+                logger.info(
                     "placeOverlay: targetWindow=\(String(describing: window.frame)) backing=\(String(describing: overlayWindow.frame)) newFrame=\(String(describing: newFrame)) transform=\(positioned)"
                 )
                 if positioned {
