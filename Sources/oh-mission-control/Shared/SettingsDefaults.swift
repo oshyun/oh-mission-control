@@ -12,6 +12,7 @@ enum SettingsDefaults {
         static let showCloseButton = "showCloseButton"
         static let showMinimizeButton = "showMinimizeButton"
         static let showZoomButton = "showZoomButton"
+        static let showFullscreenButton = "showFullscreenButton"
 
         static let overlayTheme = "overlayTheme"
         static let overlayButtonScale = "overlayButtonScale"
@@ -35,10 +36,11 @@ enum SettingsDefaults {
     // MARK: - Defaults
 
     static let showMenuBarIcon: Bool = true
-    static let showQuitButton: Bool = false
+    static let showQuitButton: Bool = true
     static let showCloseButton: Bool = true
     static let showMinimizeButton: Bool = true
     static let showZoomButton: Bool = true
+    static let showFullscreenButton: Bool = true
 
     static var overlayTheme: OverlayTheme {
         if #available(macOS 26.0, *) { return .liquidGlass }

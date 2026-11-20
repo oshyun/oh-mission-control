@@ -209,6 +209,8 @@ struct SettingsView: View {
         SettingsDefaults.showMinimizeButton
     @AppStorage(SettingsDefaults.Key.showZoomButton) private var showZoomButton: Bool =
         SettingsDefaults.showZoomButton
+    @AppStorage(SettingsDefaults.Key.showFullscreenButton) private var showFullscreenButton: Bool =
+        SettingsDefaults.showFullscreenButton
     // Theme Picker는 제거했다: 오버레이는 통합 디자인(OverlayView 문서 참조)으로 재설계돼
     // overlayTheme를 소비하는 렌더 경로가 없다. 값을 바꿔도 변하지 않는 죽은 설정을 두지 않는다.
     @AppStorage(SettingsDefaults.Key.overlayButtonScale) private var overlayButtonScale: Double =
@@ -296,7 +298,8 @@ struct SettingsView: View {
                 SettingsToggleRow(title: "Quit Button", subtitle: "Terminate the app behind the window.", isOn: $showQuitButton)
                 SettingsToggleRow(title: "Close Button", subtitle: "Close the hovered window.", isOn: $showCloseButton)
                 SettingsToggleRow(title: "Minimize Button", subtitle: "Minimize the hovered window.", isOn: $showMinimizeButton)
-                SettingsToggleRow(title: "Zoom Button", subtitle: "Zoom the hovered window in or out.", isOn: $showZoomButton)
+                SettingsToggleRow(title: "Zoom Button", subtitle: "Fill the screen with the hovered window (option-click green button).", isOn: $showZoomButton)
+                SettingsToggleRow(title: "Fullscreen Button", subtitle: "Enter full screen for the hovered window (green button).", isOn: $showFullscreenButton)
             }
 
             Section("Appearance") {

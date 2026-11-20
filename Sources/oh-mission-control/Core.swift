@@ -648,7 +648,7 @@ final class Core: ObservableObject {
         }
     }
 
-    /// 버튼 표시 설정을 활성 버튼 순서(Quit → Close → Minimize → Zoom)로 반환한다.
+    /// 버튼 표시 설정을 활성 버튼 순서(Quit → Close → Minimize → Zoom → Fullscreen)로 반환한다.
     /// OverlayView 렌더 순서와 반드시 일치해야 좌표가 어긋나지 않는다(DESIGN.md 함정 25).
     private var activeButtonActions: [WindowAction] {
         let defaults = UserDefaults.standard
@@ -669,6 +669,11 @@ final class Core: ObservableObject {
         }
         if isEnabled(SettingsDefaults.Key.showZoomButton, SettingsDefaults.showZoomButton) {
             actions.append(.zoom)
+        }
+        if isEnabled(
+            SettingsDefaults.Key.showFullscreenButton, SettingsDefaults.showFullscreenButton)
+        {
+            actions.append(.fullscreen)
         }
         return actions
     }

@@ -31,6 +31,8 @@ struct OverlayView: View {
         SettingsDefaults.showMinimizeButton
     @AppStorage(SettingsDefaults.Key.showZoomButton) private var showZoomButton: Bool =
         SettingsDefaults.showZoomButton
+    @AppStorage(SettingsDefaults.Key.showFullscreenButton) private var showFullscreenButton: Bool =
+        SettingsDefaults.showFullscreenButton
 
     var body: some View {
         if let sizing = core.overlaySizing {
@@ -47,7 +49,7 @@ struct OverlayView: View {
     @ViewBuilder
     private func content(with sizing: OverlaySizing) -> some View {
         HStack(spacing: sizing.spacing) {
-            // 렌더 순서 고정: quit → close → minimize → zoom.
+            // 렌더 순서 고정: quit → close → minimize → zoom → fullscreen.
             // 히트테스트(Core.handleOverlayClick)의 currentX 누적 순서와 1:1 대응이다.
             if showQuitButton {
                 OverlayActionButton(
@@ -68,6 +70,11 @@ struct OverlayView: View {
                 OverlayActionButton(
                     sizing: sizing, action: .zoom,
                     tint: Color(red: 0.26, green: 0.78, blue: 0.42))
+            }
+            if showFullscreenButton {
+                OverlayActionButton(
+                    sizing: sizing, action: .fullscreen,
+                    tint: Color(red: 0.20, green: 0.70, blue: 0.80))
             }
         }
         .padding(.horizontal, sizing.horizontalPadding)
@@ -191,8 +198,11 @@ private struct OverlayActionButton: View {
             Image(systemName: "minus")
         case .zoom:
             Image(systemName: "arrow.up.left.and.arrow.down.right")
-        case .fullscreen, .moveToPreviousSpace, .moveToNextSpace, .none:
-            // 오버레이 버튼으로 렌더되는 액션은 위 4종뿐이다.
+        case .fullscreen:
+            // 초록 버튼(전체화면 진입)을 연상시키는 화살표 사방 확장 아이콘.
+            Image(systemName: "arrow.up.backward.and.arrow.down.forward")
+        case .moveToPreviousSpace, .moveToNextSpace, .none:
+            // 오버레이 버튼으로 렌더되는 액션은 위 5종뿐이다.
             Image(systemName: "minus")
         }
     }
