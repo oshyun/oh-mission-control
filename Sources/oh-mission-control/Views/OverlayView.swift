@@ -188,7 +188,7 @@ private struct OverlayActionButton: View {
         case .quit: baseSize = 10
         case .close: baseSize = 10
         case .minimize: baseSize = 11
-        case .zoom: baseSize = 9
+        case .zoom: baseSize = 11
         case .fill: baseSize = 9
         case .fullscreen, .moveToPreviousSpace, .moveToNextSpace, .none: baseSize = 10
         }
@@ -205,13 +205,14 @@ private struct OverlayActionButton: View {
         case .minimize:
             Image(systemName: "minus")
         case .zoom:
-            Image(systemName: "arrow.up.left.and.arrow.down.right")
+            // 앱 최적 크기로 확장(줌 인)을 나타내는 뷰파인더 플러스 아이콘.
+            Image(systemName: "plus.viewfinder")
         case .fill:
-            // 화면 가장자리까지 확장(fill)을 나타내는 바깥 화살표 아이콘.
-            Image(systemName: "arrow.up.backward.and.arrow.down.forward")
+            // 코너까지 확장해 화면을 채움을 나타내는 아이콘.
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
         case .fullscreen:
-            // 전체화면 Space로 창이 들어감을 나타내는 아이콘.
-            Image(systemName: "macwindow.on.rectangle")
+            // 전체화면 진입(사방으로 벌어짐)을 나타내는 바깥 화살표 아이콘.
+            Image(systemName: "arrow.up.backward.and.arrow.down.forward")
         case .moveToPreviousSpace, .moveToNextSpace, .none:
             // 오버레이 버튼으로 렌더되는 액션은 위 6종뿐이다.
             Image(systemName: "minus")
