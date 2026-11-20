@@ -743,10 +743,55 @@ final class Core: ObservableObject {
         hideOverlay(keepInputMonitoring: true)
         exitMissionControlWithEscapeKey()
 
-        // MC 종료 애니메이션이 끝난 뒤에야 클릭이 실제 창의 버튼에 닿는다.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+        // MC 종료 애니메이션이 끝나 창 프레임이 안정된 뒤에야 버튼 좌표를 읽을 수 있다.
+        // 애니메이션 중 좌표를 읽으면 유동 좌표가 나와 엉뚱한 곳을 클릭한다(실측 확인).
+        waitForWindowFrameToSettle(window: window) { [weak self] in
             self?.optionClickZoomButton(window: window)
         }
+    }
+
+    /// 창의 CG 프레임이 연속 2회 동일해질 때까지 폴링한 뒤 작업을 실행한다.
+    /// MC 종료 애니메이션 완료 감지용. 2초 내에 안정되지 않으면 실행을 포기한다.
+    private func waitForWindowFrameToSettle(
+        window: WindowInfo, previousFrame: CGRect? = nil, attempt: Int = 0,
+        then perform: @escaping () -> Void
+    ) {
+        let maxAttempts = 20
+        guard attempt < maxAttempts else {
+            logger.error("Window \(window.cgWindowID) frame did not settle; giving up action.")
+            return
+        }
+
+        let currentFrame = Self.currentCGWindowFrame(of: window.cgWindowID)
+        if let previousFrame, let currentFrame, !currentFrame.isEmpty,
+            previousFrame == currentFrame
+        {
+            perform()
+            return
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            self?.waitForWindowFrameToSettle(
+                window: window, previousFrame: currentFrame, attempt: attempt + 1,
+                then: perform)
+        }
+    }
+
+    /// CGWindowList에서 지정 창의 현재 프레임(CG 좌상단 원점)을 조회한다. 없으면 nil.
+    private static func currentCGWindowFrame(of targetWindowID: CGWindowID) -> CGRect? {
+        let windowList =
+            CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
+                as? [[String: Any]] ?? []
+        for window in windowList {
+            guard let windowID = window[kCGWindowNumber as String] as? CGWindowID,
+                windowID == targetWindowID,
+                let bounds = window[kCGWindowBounds as String] as? [String: CGFloat],
+                let x = bounds["X"], let y = bounds["Y"],
+                let width = bounds["Width"], let height = bounds["Height"]
+            else { continue }
+            return CGRect(x: x, y: y, width: width, height: height)
+        }
+        return nil
     }
 
     /// Fill: 대상 창이 속한 스크린의 visibleFrame(메뉴바·Dock 제외)에 창을 정확히 채운다.
