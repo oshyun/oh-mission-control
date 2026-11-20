@@ -703,10 +703,10 @@ final class Core: ObservableObject {
             performOSWindowAction(window: window, attributeKey: kAXMinimizeButtonAttribute)
         case .zoom:
             logger.info("Zoom triggered on window: \(windowName)")
-            // zoom 순서 필수: MC 각성 → 오버레이 숨김 → AX press(DESIGN.md 함정 24).
+            // zoom 순서 필수: MC 각성 → 오버레이 숨김 → AX 설정(DESIGN.md 함정 24).
             _ = CoreDockSendNotification("com.apple.expose.awake" as CFString, 0)
             hideOverlay(keepInputMonitoring: true)
-            performOSWindowAction(window: window, attributeKey: kAXZoomButtonAttribute)
+            performZoomAction(window: window)
         case .fullscreen:
             logger.info("Fullscreen triggered on window: \(windowName)")
             performFullScreenAction(window: window)
@@ -718,6 +718,74 @@ final class Core: ObservableObject {
             moveWindowToAdjacentSpace(window: window, offset: 1)
         case .none:
             break
+        }
+    }
+
+    /// Zoom(옵션+초록 버튼): 창을 스크린에 채운다. macOS 26+에서 AXZoomButton press는
+    /// 초록 버튼 단일 클릭(전체화면)과 동일하므로 AXZoomWindow 속성 설정을 쓴다.
+    /// 실패하면 AXPosition/AXSize로 스크린 visibleFrame을 직접 지정한다(폴백).
+    private func performZoomAction(window: WindowInfo) {
+        let application = AXUIElementCreateApplication(window.processIdentifier)
+        for applicationWindow in application.windows() {
+            guard let axWindowID = applicationWindow.cgWindowId(),
+                axWindowID == window.cgWindowID
+            else { continue }
+
+            let result = AXUIElementSetAttributeValue(
+                applicationWindow, kAXZoomWindowAttribute as CFString, kCFBooleanTrue)
+            if result == .success {
+                logger.info("Set AXZoomWindow on window \(window.cgWindowID)")
+            } else {
+                logger.error(
+                    "AXZoomWindow set failed: \(result.rawValue); falling back to manual frame.")
+                fillWindowWithScreenVisibleFrame(window: window, axWindow: applicationWindow)
+            }
+            return
+        }
+
+        logger.warning(
+            "No matching AXUIElement found for zoom on window \(window.cgWindowID) (PID \(window.processIdentifier))"
+        )
+    }
+
+    /// AXZoomWindow 미지원 폴백: 대상 창이 속한 스크린의 visibleFrame으로
+    /// 창 위치·크기를 직접 지정해 화면을 채운다(메뉴바·Dock 영역 제외).
+    private func fillWindowWithScreenVisibleFrame(window: WindowInfo, axWindow: AXUIElement) {
+        let primaryScreenHeight =
+            NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
+            ?? NSScreen.screens.first?.frame.height ?? 0
+        let appKitFrame = CGRect(
+            x: window.frame.minX, y: primaryScreenHeight - window.frame.maxY,
+            width: window.frame.width, height: window.frame.height)
+        let targetCenter = CGPoint(x: appKitFrame.midX, y: appKitFrame.midY)
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(targetCenter) })
+        else {
+            logger.error("Could not find the screen for window \(window.cgWindowID).")
+            return
+        }
+
+        let visibleFrame = screen.visibleFrame
+        let cgTopLeft = CGPoint(
+            x: visibleFrame.minX, y: primaryScreenHeight - visibleFrame.maxY)
+        var position = cgTopLeft
+        var size = visibleFrame.size
+        guard let positionValue = AXValueCreate(.cgPoint, &position),
+            let sizeValue = AXValueCreate(.cgSize, &size)
+        else {
+            logger.error("Failed to create AXValue for zoom fallback.")
+            return
+        }
+
+        let positionResult = AXUIElementSetAttributeValue(
+            axWindow, kAXPositionAttribute as CFString, positionValue)
+        let sizeResult = AXUIElementSetAttributeValue(
+            axWindow, kAXSizeAttribute as CFString, sizeValue)
+        if positionResult == .success, sizeResult == .success {
+            logger.info("Filled screen via AXPosition/AXSize on window \(window.cgWindowID)")
+        } else {
+            logger.error(
+                "Zoom fallback failed: position=\(positionResult.rawValue) size=\(sizeResult.rawValue)."
+            )
         }
     }
 

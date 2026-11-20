@@ -17,6 +17,10 @@ func CoreDockSendNotification(_ notification: CFString, _ unknown: Int32) -> CGE
 /// 창의 전체화면 상태 AX 키. ApplicationServices에는 공개 상수가 없어 여기서 선언한다.
 let kAXFullScreenAttribute = "AXFullScreen"
 
+/// 창 채우기(옵션+초록 버튼) AX 키. macOS 26+에서 AXZoomButton press는 초록 버튼
+/// 단일 클릭(전체화면)과 동일해졌으므로, Zoom 액션은 이 속성 설정으로 수행한다.
+let kAXZoomWindowAttribute = "AXZoomWindow"
+
 /// 전체 스페이스 목록 조회용 CGSCopySpaces 플래그 (kCGSSpaceTypeAll 대응).
 let CGSSpaceTypeAll: Int32 = 7
 
