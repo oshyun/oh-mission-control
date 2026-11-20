@@ -558,7 +558,7 @@ final class Core: ObservableObject {
                     cgOrigin: CGPoint(x: window.frame.minX, y: window.frame.minY))
                 // 배치 진단: 실패하는 모니터에서 어떤 좌표가 계산되는지 추적한다.
                 logger.info(
-                    "placeOverlay: targetWindow=\(String(describing: window.frame)) backing=\(String(describing: overlayWindow.frame)) newFrame=\(String(describing: newFrame)) transform=\(positioned)"
+                    "placeOverlay: targetWindow=\(String(describing: window.frame), privacy: .public) backing=\(String(describing: overlayWindow.frame), privacy: .public) newFrame=\(String(describing: newFrame), privacy: .public) transform=\(positioned)"
                 )
                 if positioned {
                     // transform 성공 시 콘텐츠는 백킹 서피스 좌상단 기준 상단 정렬(함정 9).
