@@ -211,8 +211,8 @@ private struct OverlayActionButton: View {
             // 코너까지 확장해 화면을 채움을 나타내는 아이콘.
             Image(systemName: "arrow.up.left.and.arrow.down.right")
         case .fullscreen:
-            // 전체화면 진입(사방으로 벌어짐)을 나타내는 바깥 화살표 아이콘.
-            Image(systemName: "arrow.up.backward.and.arrow.down.forward")
+            // 전체화면 진입(⤢ 대각선 양방향 화살표)을 나타내는 아이콘.
+            Image(systemName: "arrow.up.right.and.arrow.down.left")
         case .moveToPreviousSpace, .moveToNextSpace, .none:
             // 오버레이 버튼으로 렌더되는 액션은 위 6종뿐이다.
             Image(systemName: "minus")
