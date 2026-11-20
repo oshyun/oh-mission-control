@@ -6,11 +6,17 @@
 # 4. dist/oh-mission-control.zip 생성
 #
 # 다른 Mac에서 권한(TCC)이 번호를 기억하려면 서명이 일관돼야 한다. 기본값으로
-# 이 머신의 전용 키체인(oh-signing.keychain)에 설치된 "ohyun Personal Signing" 자체 서명
-# 인증서를 사용한다. 인자로 다른 identity(Apple Development 등)를 지정할 수도 있다.
+# 이 머신의 전용 키체인(oh-signing.keychain)에 설치된 "oshyun" 자체 서명 인증서(SHA-1 해시
+# 지정 — System 키체인에 같은 이름의 옛 인증서가 있어도 정확히 새 인증서로 서명되게 한다)
+# 를 사용한다. ~/.oh-mission-control/signing/identity-hash에 해시가 기록돼 있다.
 set -euo pipefail
 
-IDENTITY="${1:-ohyun Personal Signing}"
+HASH_FILE="$HOME/.oh-mission-control/signing/identity-hash"
+if [ -s "$HASH_FILE" ]; then
+  IDENTITY="$(cat "$HASH_FILE")"
+else
+  IDENTITY="${1:-oshyun}"
+fi
 if ! security find-identity -v -p codesigning | grep -q "$IDENTITY"; then
   echo "signing identity '$IDENTITY' not found; falling back to ad-hoc."
   IDENTITY="-"
@@ -46,8 +52,8 @@ codesign --verify --verbose=1 "$APP_DIR"
 
 echo "== zip (앱 + 공개 인증서 + 설치 스크립트)"
 # 배포물에는 공개 인증서(.cer)와 설치 스크립트만 포함한다. 개인 키(.p12)는 절대 포함하지 않는다.
-CERT_PEM="$HOME/.oh-mission-control/signing/oh_sign_cert.pem"
-if [ "$IDENTITY" = "ohyun Personal Signing" ] && [ -f "$CERT_PEM" ]; then
+CERT_PEM="$HOME/.oh-mission-control/signing/osh_cert.pem"
+if [ "$IDENTITY" != "-" ] && [ -f "$CERT_PEM" ]; then
   openssl x509 -in "$CERT_PEM" -out "$DIST_DIR/$APP_NAME-signing.cer"
   cp "$REPO/Tools/package/Resources/install.sh" "$DIST_DIR/install.sh"
   chmod +x "$DIST_DIR/install.sh"
