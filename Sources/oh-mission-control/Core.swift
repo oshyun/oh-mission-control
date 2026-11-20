@@ -713,12 +713,37 @@ final class Core: ObservableObject {
     }
 
     /// ⌃⌘F 전체화면: hover/선택 창의 AX 창에 kAXFullScreenAttribute를 토글한다.
+    /// AXFullScreen은 Mission Control이 활성 동안에는 적용되지 않으므로
+    /// 먼저 Dock의 AXExposeExit 액션으로 MC를 닫은 뒤 토글한다.
     /// 실패 시 로깅만 한다(ARCHITECTURE.md 신규 확장 1).
     private func performFullScreenAction(window: WindowInfo) {
-        // zoom과 동일한 순서 필수: MC 각성 → 오버레이 숨김 → AX 설정(DESIGN.md 함정 24).
-        _ = CoreDockSendNotification("com.apple.expose.awake" as CFString, 0)
         hideOverlay(keepInputMonitoring: true)
+        exitMissionControlViaDock()
 
+        // MC 종료 애니메이션이 끝난 뒤에야 AXFullScreen이 적용된다.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            self?.toggleAXFullScreen(window: window)
+        }
+    }
+
+    /// Dock AXUIElement의 AXExposeExit 액션을 수행해 Mission Control을 닫는다.
+    /// 비공개 expose.awake 알림과 달리 공개 AX 액션이라 MC를 확실히 종료한다.
+    private func exitMissionControlViaDock() {
+        guard let dockProcess = NSWorkspace.shared.runningApplications.first(where: {
+            $0.bundleIdentifier == "com.apple.dock"
+        }) else {
+            logger.error("Dock process not found; cannot exit Mission Control.")
+            return
+        }
+
+        let dockElement = AXUIElementCreateApplication(dockProcess.processIdentifier)
+        let result = AXUIElementPerformAction(dockElement, "AXExposeExit" as CFString)
+        if result != .success {
+            logger.error("AXExposeExit failed: \(result.rawValue).")
+        }
+    }
+
+    private func toggleAXFullScreen(window: WindowInfo) {
         let application = AXUIElementCreateApplication(window.processIdentifier)
         guard let applicationWindows = (try? application.windows()) ?? nil else {
             logger.error("Failed to get AX windows for PID \(window.processIdentifier)")
