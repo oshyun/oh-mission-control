@@ -3,3 +3,4 @@
 *.o
 *.dylib
 dist/
+docs/wip/
