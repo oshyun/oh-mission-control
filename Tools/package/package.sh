@@ -65,7 +65,10 @@ cd "$DIST_DIR"
 STAGING="$(mktemp -d)"
 cp -R "$APP_DIR" "$STAGING/"
 ln -s /Applications "$STAGING/Applications"
-cp "$DIST_DIR/$APP_NAME-signing.cer" "$DIST_DIR/install.sh" "$STAGING/"
+# 인증서 기반 서명일 때만 공개 인증서·설치 스크립트를 동봉한다. ad-hoc 서명이면 앱만 담는다.
+if [ "$IDENTITY" != "-" ] && [ -f "$DIST_DIR/$APP_NAME-signing.cer" ]; then
+  cp "$DIST_DIR/$APP_NAME-signing.cer" "$DIST_DIR/install.sh" "$STAGING/"
+fi
 mkdir -p "$STAGING/.background"
 cp "$REPO/Tools/package/Resources/dmg-background.png" "$STAGING/.background/"
 rm -f "$APP_NAME.dmg"
