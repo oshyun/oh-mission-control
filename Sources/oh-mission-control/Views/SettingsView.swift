@@ -81,22 +81,22 @@ private struct AccessibilityPermissionRow: View {
 /// 어떤 프로세스가 Secure Input을 점유 중이면 macOS가 CGEvent tap에 keyDown을
 /// 전달하지 않아 전역 키보드 단축키가 전멸한다(점유자 = 보통 비밀번호 필드).
 private struct SecureInputRow: View {
-    @State private var isEnabled: Bool = SecureInputMonitor.shared.isEnabled
-    @State private var holderName: String? = SecureInputMonitor.shared.holderName
-    @State private var holderPID: pid_t? = SecureInputMonitor.shared.holderPID
+    @State private var holders: [SecureInputMonitor.Holder] = []
     @State private var pollingTimer: Timer?
 
     private var detailText: String {
-        if !isEnabled { return "Not active — keyboard shortcuts work normally." }
-        let holder = holderPID.map { "\(holderName ?? "pid \($0)") (pid \($0))" } ?? "another process"
-        return "Held by \(holder) — keyboard shortcuts are blocked. Close the password field "
+        guard !holders.isEmpty else {
+            return "Not active — keyboard shortcuts work normally."
+        }
+        let list = holders.map { "\($0.name) (pid \($0.pid))" }.joined(separator: ", ")
+        return "Held by \(list) — keyboard shortcuts are blocked. Close the password field "
             + "or lock/unlock the screen to reset."
     }
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: isEnabled ? "lock.fill" : "lock.open.fill")
-                .foregroundStyle(isEnabled ? Color.orange : Color.green)
+            Image(systemName: holders.isEmpty ? "lock.open.fill" : "lock.fill")
+                .foregroundStyle(holders.isEmpty ? Color.green : Color.orange)
                 .frame(width: 22)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -109,8 +109,8 @@ private struct SecureInputRow: View {
 
             Spacer()
 
-            Image(systemName: isEnabled ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                .foregroundStyle(isEnabled ? Color.orange : Color.green)
+            Image(systemName: holders.isEmpty ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .foregroundStyle(holders.isEmpty ? Color.green : Color.orange)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -119,12 +119,10 @@ private struct SecureInputRow: View {
     }
 
     private func startPolling() {
-        // SecureInputMonitor가 1초 폴링으로 갱신한 값을 그대로 읽는다.
+        // SecureInputMonitor가 갱신한 점유자 목록을 그대로 읽는다.
         pollingTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
             Task { @MainActor in
-                isEnabled = SecureInputMonitor.shared.isEnabled
-                holderName = SecureInputMonitor.shared.holderName
-                holderPID = SecureInputMonitor.shared.holderPID
+                holders = SecureInputMonitor.shared.holders
             }
         }
     }
