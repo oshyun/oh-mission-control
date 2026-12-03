@@ -38,6 +38,15 @@ rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$BINARY" "$APP_DIR/Contents/MacOS/$APP_NAME"
 cp "$REPO/Tools/package/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
+
+# 버저닝: 태그가 곧 버전(CFBundleShortVersionString), 커밋 수가 곧 빌드 번호(CFBundleVersion).
+# 태그가 없으면 0.0.0 — 다음 릴리스는 git tag v1.2.0처럼 태그로 진행한다.
+VERSION="$(git -C "$REPO" describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)"
+VERSION="${VERSION:-0.0.0}"
+BUILD="$(git -C "$REPO" rev-list --count HEAD)"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP_DIR/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$APP_DIR/Contents/Info.plist"
+echo "== version $VERSION (build $BUILD)"
 if [ -f "$REPO/Tools/package/Resources/$APP_NAME.icns" ]; then
   cp "$REPO/Tools/package/Resources/$APP_NAME.icns" "$APP_DIR/Contents/Resources/"
 fi
