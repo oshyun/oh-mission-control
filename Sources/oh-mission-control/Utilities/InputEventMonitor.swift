@@ -93,17 +93,15 @@ final class InputEventMonitor {
 
     private func startInputMonitoring() {
         // mouseMoved는 제외 — NSEvent 글로벌 모니터로 별도 관찰한다(스로틀 mouseUpdateDuration).
-        let eventMask: CGEventMask =
-            (1 << CGEventType.leftMouseDown.rawValue)
-            | (1 << CGEventType.rightMouseDown.rawValue)
-            | (1 << CGEventType.otherMouseDown.rawValue)
-            | (1 << CGEventType.leftMouseUp.rawValue)
-            | (1 << CGEventType.rightMouseUp.rawValue)
-            | (1 << CGEventType.otherMouseUp.rawValue)
-            | (1 << CGEventType.leftMouseDragged.rawValue)
-            | (1 << CGEventType.rightMouseDragged.rawValue)
-            | (1 << CGEventType.otherMouseDragged.rawValue)
-            | (1 << CGEventType.keyDown.rawValue)
+        let maskedEventTypes: [CGEventType] = [
+            .leftMouseDown, .rightMouseDown, .otherMouseDown,
+            .leftMouseUp, .rightMouseUp, .otherMouseUp,
+            .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
+            .keyDown,
+        ]
+        let eventMask: CGEventMask = maskedEventTypes.reduce(0) {
+            $0 | (CGEventMask(1) << CGEventMask($1.rawValue))
+        }
 
         guard
             let tap = CGEvent.tapCreate(

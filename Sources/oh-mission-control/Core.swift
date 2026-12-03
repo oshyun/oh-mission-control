@@ -109,6 +109,10 @@ final class Core: ObservableObject {
         // MC 감시 시작(Phase 3). 재시작 핸드셰이크 후 재호출돼도 isRunning 가드로 1회만 시작된다.
         MissionControlMonitor.shared.start()
 
+        // Secure Input 감시: 점유자가 있으면 tap에 keyDown이 배달되지 않아 단축키가 전멸한다.
+        // 설정창 Permissions 행에서 점유자와 함께 표시한다.
+        SecureInputMonitor.shared.start()
+
         // 입력 이벤트 핸들러 등록 — 뷰/모니터가 Core를 호출하는 유일한 지점.
         InputEventMonitor.shared.setKeyHandler { [weak self] flags, keyCode in
             guard let self else { return true }

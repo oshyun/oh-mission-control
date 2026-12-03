@@ -77,6 +77,64 @@ private struct AccessibilityPermissionRow: View {
     }
 }
 
+/// Secure Event Input 상태를 1초 간격으로 폴링해 표시하는 행.
+/// 어떤 프로세스가 Secure Input을 점유 중이면 macOS가 CGEvent tap에 keyDown을
+/// 전달하지 않아 전역 키보드 단축키가 전멸한다(점유자 = 보통 비밀번호 필드).
+private struct SecureInputRow: View {
+    @State private var isEnabled: Bool = SecureInputMonitor.shared.isEnabled
+    @State private var holderName: String? = SecureInputMonitor.shared.holderName
+    @State private var holderPID: pid_t? = SecureInputMonitor.shared.holderPID
+    @State private var pollingTimer: Timer?
+
+    private var detailText: String {
+        if !isEnabled { return "Not active — keyboard shortcuts work normally." }
+        let holder = holderPID.map { "\(holderName ?? "pid \($0)") (pid \($0))" } ?? "another process"
+        return "Held by \(holder) — keyboard shortcuts are blocked. Close the password field "
+            + "or lock/unlock the screen to reset."
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: isEnabled ? "lock.fill" : "lock.open.fill")
+                .foregroundStyle(isEnabled ? Color.orange : Color.green)
+                .frame(width: 22)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Secure Event Input")
+                    .font(.body)
+                Text(detailText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            Image(systemName: isEnabled ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                .foregroundStyle(isEnabled ? Color.orange : Color.green)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .onAppear(perform: startPolling)
+        .onDisappear(perform: stopPolling)
+    }
+
+    private func startPolling() {
+        // SecureInputMonitor가 1초 폴링으로 갱신한 값을 그대로 읽는다.
+        pollingTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
+            Task { @MainActor in
+                isEnabled = SecureInputMonitor.shared.isEnabled
+                holderName = SecureInputMonitor.shared.holderName
+                holderPID = SecureInputMonitor.shared.holderPID
+            }
+        }
+    }
+
+    private func stopPolling() {
+        pollingTimer?.invalidate()
+        pollingTimer = nil
+    }
+}
+
 /// 아이콘 + 제목 + 부제목 + 토글 스위치로 구성된 설정 행.
 private struct SettingsToggleRow: View {
     let title: String
@@ -270,6 +328,7 @@ struct SettingsView: View {
 
             Section("Permissions") {
                 AccessibilityPermissionRow()
+                SecureInputRow()
             }
         }
         .formStyle(.grouped)

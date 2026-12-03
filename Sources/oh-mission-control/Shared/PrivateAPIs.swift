@@ -32,6 +32,14 @@ func CGSGetActiveSpace(_ connectionID: UInt32) -> UInt64
 @_silgen_name("_AXUIElementGetWindow")
 func _AXUIElementGetWindow(_ window: AXUIElement, _ cgWindowID: inout CGWindowID) -> AXError
 
+// MARK: - Secure Event Input
+
+/// 현재 프로세스의 Secure Event Input 활성 여부. Carbon HIToolbox의 공개 함수다.
+/// 주의: 호출 프로세스 기준이라, 다른 프로세스가 점유 중인지는 SecureInputMonitor가
+/// CGSessionCopyCurrentDictionary의 kCGSSessionSecureInputPID(전역 점유자 PID)로 판정한다.
+@_silgen_name("IsSecureEventInputEnabled")
+func IsSecureEventInputEnabled() -> Bool
+
 // MARK: - SkyLight (dlopen으로 로드, macOS 27+ 주 경로)
 
 /// WindowServer 메인 연결 ID. SLS* 함수들의 첫 인자로 쓴다.
