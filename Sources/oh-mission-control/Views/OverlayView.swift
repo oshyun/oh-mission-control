@@ -232,8 +232,8 @@ private struct OverlayActionButton: View {
             Image(systemName: "plus.viewfinder")
         case .fill:
             // 코너까지 확장해 화면을 채움을 나타내는 아이콘.
-            // SF Symbol 네이밍이 직관과 반대라(컴포넌트 순서 = 꼬리 위치) 미러 심볼이 확장형이다.
-            Image(systemName: "arrow.down.right.and.arrow.up.left")
+            // 화살표 머리가 바깥쪽 코너를 향해 "코너로 펼침"으로 읽히는 대각선을 쓴다.
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
         case .fullscreen:
             // 전체화면 진입(⤢ 대각선 양방향 화살표)을 나타내는 아이콘.
             Image(systemName: "arrow.down.left.and.arrow.up.right")
