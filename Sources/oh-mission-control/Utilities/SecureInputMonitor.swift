@@ -47,6 +47,9 @@ final class SecureInputMonitor {
     private var timer: Timer?
     private var pollCount: Int = 0
 
+    /// 전체 세션 스캔 중복 실행 방지 플래그(백그라운드 스캔 완료 전 재진입 금지).
+    private var isScanInFlight: Bool = false
+
     // MARK: - Lifecycle
 
     func start() {
@@ -78,12 +81,21 @@ final class SecureInputMonitor {
         // 1) 현재 세션(저비용): CGSessionCopyCurrentDictionary 1회.
         let currentPID = Self.currentSessionHolderPID()
 
-        // 2) 5폴링마다 전체 세션 스캔(고비용)으로 점유자 목록을 갱신한다.
-        if pollCount % 5 == 1 || (holders.isEmpty && currentPID != nil) {
-            holders = Self.allHolders()
-        } else if currentPID == nil, !holders.isEmpty {
-            // 활성 세션 점유자가 사라졌으면 목록도 즉시 재계산해 표시가 늦지 않게 한다.
-            holders = Self.allHolders()
+        // 2) 5폴링마다 전체 세션 스캔(고비용). 스캔은 서브프로세스+수백 KB 출력이라
+        //    반드시 백그라운드 큐에서 하고, 결과만 메인으로 넘긴다.
+        //    (메인에서 동기 실행하면 ioreg ~0.5s마다 UI가 멈추고, 파이프 배압으로 데드락 위험)
+        let scanDue = pollCount % 5 == 1 || (holders.isEmpty && currentPID != nil)
+            || (currentPID == nil && !holders.isEmpty)
+        if scanDue, !isScanInFlight {
+            isScanInFlight = true
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                let scanned = Self.allHolders()
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.holders = scanned
+                    self.isScanInFlight = false
+                }
+            }
         }
 
         let pid = currentPID
@@ -126,11 +138,12 @@ final class SecureInputMonitor {
         } catch {
             return []
         }
-        // 레지스트리 덤프는 수백 KB — 끝까지 읽지 않고 종료를 기다린 뒤 한 번에 읽는다.
+        // readDataToEndOfFile를 waitUntilExit보다 먼저 호출한다.
+        // (종료를 먼저 기다리면 파이프 버퍼가 차서 ioreg가 쓰기 막힘 → 데드락)
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { return [] }
 
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
         guard let output = String(data: data, encoding: .utf8) else { return [] }
 
         var pids: Set<pid_t> = []
