@@ -164,6 +164,56 @@ private struct OverlayBackgroundModifier: ViewModifier {
     }
 }
 
+// MARK: - Fill Action Icon
+
+/// fill 액션 아이콘: 뷰파인더 코너 브래킷 + 대각선 확장 화살표.
+/// SF Symbol에 브래킷+확장 조합이 없어 코너 브래킷을 직접 그린다.
+/// 코너는 lineJoin .round로 plus.viewfinder와 같은 동글한 마감을 맞춘다.
+private struct FillCornerBrackets: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let side = rect.width
+        let cornerLength = side * 0.34
+        // 좌상 → 우상 → 우하 → 좌하 순서로 각 코너의 L자 두 변.
+        path.move(to: CGPoint(x: 0, y: cornerLength))
+        path.addLine(to: CGPoint(x: 0, y: 0))
+        path.addLine(to: CGPoint(x: cornerLength, y: 0))
+
+        path.move(to: CGPoint(x: side - cornerLength, y: 0))
+        path.addLine(to: CGPoint(x: side, y: 0))
+        path.addLine(to: CGPoint(x: side, y: cornerLength))
+
+        path.move(to: CGPoint(x: side, y: side - cornerLength))
+        path.addLine(to: CGPoint(x: side, y: side))
+        path.addLine(to: CGPoint(x: side - cornerLength, y: side))
+
+        path.move(to: CGPoint(x: cornerLength, y: side))
+        path.addLine(to: CGPoint(x: 0, y: side))
+        path.addLine(to: CGPoint(x: 0, y: side - cornerLength))
+        return path
+    }
+}
+
+/// 브래킷 안쪽에 대각선 확장 화살표를 얹은 fill 액션 아이콘.
+private struct FillActionIcon: View {
+    let size: CGFloat
+
+    var body: some View {
+        ZStack {
+            FillCornerBrackets()
+                .stroke(
+                    Color.black.opacity(0.55),
+                    style: StrokeStyle(lineWidth: max(1.6, size * 0.16), lineCap: .round, lineJoin: .round)
+                )
+                .frame(width: size * 1.9, height: size * 1.9)
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.system(size: size * 1.1, weight: .bold))
+                .foregroundStyle(Color.black.opacity(0.55))
+                .offset(y: size * 0.04)
+        }
+    }
+}
+
 // MARK: - Button
 
 /// 오버레이 안의 단일 액션 버튼.
@@ -232,8 +282,9 @@ private struct OverlayActionButton: View {
             Image(systemName: "plus.viewfinder")
         case .fill:
             // 코너까지 확장해 화면을 채움을 나타내는 아이콘.
-            // 화살표 머리가 바깥쪽 코너를 향해 "코너로 펼침"으로 읽히는 대각선을 쓴다.
-            Image(systemName: "arrow.up.left.and.arrow.down.right")
+            // zoom(plus.viewfinder)과 같은 뷰파인더 브래킷 어휘로 "창이 가용 영역을
+            // 채우며 확장"을 나타낸다. fullscreen(프레임 없는 대각선)과 구조적으로 구별.
+            FillActionIcon(size: iconSize)
         case .fullscreen:
             // 전체화면 진입(⤢ 대각선 양방향 화살표)을 나타내는 아이콘.
             Image(systemName: "arrow.down.left.and.arrow.up.right")
