@@ -68,11 +68,12 @@ cp identity-hash.txt ~/.oh-mission-control/signing/identity-hash
 ## 3. 패키징 · 배포
 
 ```bash
-git tag v1.1.0            # 태그 = CFBundleShortVersionString
+echo "1.1.0" > VERSION      # VERSION 파일 = CFBundleShortVersionString
 ./Tools/package/package.sh  # 빌드 → .app 조립 → 서명 → DMG (build 번호 = 커밋 수)
 ```
 
-- 버전은 package.sh가 git에서 계산해 Info.plist에 주입한다. 태그가 없으면 0.0.0.
+- 버전은 저장소 루트의 `VERSION` 파일이 단일 출처(SSOT)다. package.sh가 이 파일을
+  읽어 Info.plist에 주입하며, 파일이 없거나 비어 있으면 실패한다.
 - 산출물: `dist/oh-mission-control.dmg` (앱 + 공개 인증서 + install.sh)
 - 설치: DMG 열기 → install.sh 또는 직접 /Applications 복사.
   최초 1회 접근성 권한(시스템 설정 → 손쉬운 사용) 필요. oshyun 서명이면
@@ -120,8 +121,8 @@ log stream --level info --predicate 'process == "oh-mission-control"'
 ```bash
 # 개발
 Tools/macros-plugin/build.sh && swift build
-# 버전 태그 후 배포 패키지
-git tag v1.2.0
+# 버전 올린 후 배포 패키지 (VERSION 파일 편집)
+echo "1.2.1" > VERSION
 ./Tools/package/package.sh
 # 설치 후 확인
 codesign -d -r- /Applications/oh-mission-control.app   # certificate leaf = H"24876..." 확인

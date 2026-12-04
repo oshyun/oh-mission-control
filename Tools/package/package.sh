@@ -39,10 +39,16 @@ mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 cp "$BINARY" "$APP_DIR/Contents/MacOS/$APP_NAME"
 cp "$REPO/Tools/package/Resources/Info.plist" "$APP_DIR/Contents/Info.plist"
 
-# 버저닝: 태그가 곧 버전(CFBundleShortVersionString), 커밋 수가 곧 빌드 번호(CFBundleVersion).
-# 태그가 없으면 0.0.0 — 다음 릴리스는 git tag v1.2.0처럼 태그로 진행한다.
-VERSION="$(git -C "$REPO" describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)"
-VERSION="${VERSION:-0.0.0}"
+# 버저닝: 저장소 루트의 VERSION 파일이 단일 출처(SSOT)다.
+#   - CFBundleShortVersionString = VERSION 파일 내용 (예: 1.2.0)
+#   - CFBundleVersion = 커밋 수
+# VERSION 파일이 없거나 비어 있으면 실패 처리한다 — 조용히 0.0.0으로 패키징되는 사고를 막는다.
+VERSION_FILE="$REPO/VERSION"
+if [ ! -s "$VERSION_FILE" ]; then
+  echo "VERSION file not found or empty: $VERSION_FILE" >&2
+  exit 1
+fi
+VERSION="$(tr -d '[:space:]' < "$VERSION_FILE")"
 BUILD="$(git -C "$REPO" rev-list --count HEAD)"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP_DIR/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$APP_DIR/Contents/Info.plist"
